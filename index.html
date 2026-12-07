@@ -1,0 +1,2809 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Doors Fanmade</title>
+  <meta name="description" content="DOORS siteden oyna! Doors Fanmade: tarayıcıda oynanan hayatta kalma oyunu." />
+  <meta name="keywords" content="doors siteden oyna, doors web oyunu, doors 1, doors 2, the mines, tarayıcı korku oyunu" />
+  <meta name="robots" content="index, follow" />
+  <meta property="og:title" content="DOORS Siteden Oyna — 3D Hotel & The Mines" />
+  <meta property="og:description" content="Doors Fanmade oyununu tarayıcıda oyna." />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+    html, body { margin: 0; padding: 0; width: 100vw; height: 100dvh; overflow: hidden; background: #060508; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color: #f4f1ea; }
+    #game-canvas { display: block; width: 100%; height: 100%; }
+
+    /* Top HUD */
+    #top-hud { position: fixed; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 20; }
+    .hud-left { display: flex; align-items: center; gap: 6px; pointer-events: auto; flex-wrap: wrap; }
+    .rbx-top-btn {
+      width: 38px; height: 38px; border-radius: 10px; background: rgba(20, 22, 28, 0.78);
+      border: 1.5px solid rgba(255, 255, 255, 0.22); backdrop-filter: blur(6px);
+      display: flex; align-items: center; justify-content: center; cursor: pointer; color: #fff; font-weight: 700; font-size: 15px;
+    }
+    .rbx-top-btn:active { transform: scale(0.92); }
+    .rbx-top-btn.admin-btn { border-color: #70ecff; color: #70ecff; display: none; }
+    .rbx-top-btn.admin-btn.visible { display: flex; }
+
+    .room-badge { background: rgba(18, 16, 22, 0.84); border: 1.5px solid rgba(212, 175, 110, 0.48); border-radius: 10px; padding: 5px 11px; backdrop-filter: blur(6px); }
+    .room-num { font-size: 13.5px; font-weight: 800; letter-spacing: 0.8px; color: #f3d08a; display: flex; align-items: center; gap: 5px; }
+    .master-star { display: none; color: #ffd700; text-shadow: 0 0 10px #ffd700; font-size: 14px; }
+    .master-star.visible { display: inline; }
+    .room-theme { font-size: 10.5px; color: #cfc6b4; opacity: 0.92; }
+
+    .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; pointer-events: auto; }
+    .status-row { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+    .status-pill {
+      background: rgba(18, 16, 22, 0.84); border: 1.5px solid rgba(255, 255, 255, 0.18);
+      border-radius: 10px; padding: 5px 9px; display: flex; align-items: center; gap: 6px;
+      backdrop-filter: blur(6px); font-size: 11.5px; font-weight: 700;
+    }
+    .gold-pill { border-color: rgba(255, 210, 75, 0.5); color: #ffd859; }
+    .bat-pill { border-color: rgba(100, 220, 255, 0.45); color: #8fe8ff; }
+    .hp-bar-wrap { width: 78px; height: 9px; background: rgba(255, 255, 255, 0.14); border-radius: 999px; overflow: hidden; }
+    .hp-bar-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #e04646, #4cd964); transition: width 0.2s ease; }
+
+    .inv-row { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; max-width: 310px; }
+    .inv-chip {
+      background: rgba(24, 22, 28, 0.9); border: 1px solid rgba(255, 215, 110, 0.45);
+      color: #ffd875; border-radius: 8px; padding: 4px 8px; font-size: 11px; font-weight: 700; display: none; align-items: center; gap: 4px;
+    }
+    .inv-chip.visible { display: flex; }
+
+    #crosshair {
+      position: fixed; top: 50%; left: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px;
+      border-radius: 50%; background: rgba(255, 255, 255, 0.75); box-shadow: 0 0 6px rgba(0, 0, 0, 0.8);
+      pointer-events: none; z-index: 15; transition: transform 0.12s, background 0.12s;
+    }
+    #crosshair.active { transform: scale(1.65); background: #ffd875; }
+
+    #interact-prompt {
+      position: fixed; top: calc(50% + 22px); left: 50%; transform: translateX(-50%);
+      background: rgba(15, 14, 19, 0.9); border: 1.5px solid rgba(255, 216, 117, 0.55);
+      color: #fff6dc; padding: 6px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+      pointer-events: none; z-index: 16; opacity: 0; transition: opacity 0.12s; white-space: nowrap;
+    }
+    #interact-prompt.visible { opacity: 1; }
+
+    #warning-banner {
+      position: fixed; top: 76px; left: 50%; transform: translateX(-50%);
+      background: rgba(165, 24, 24, 0.92); border: 1.5px solid rgba(255, 130, 130, 0.8);
+      color: #fff; padding: 8px 18px; border-radius: 12px; font-size: 13px; font-weight: 800;
+      pointer-events: none; z-index: 25; opacity: 0; transition: opacity 0.18s;
+      text-align: center; max-width: 92vw; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+    }
+    #warning-banner.visible { opacity: 1; }
+    #warning-banner.ambush { background: rgba(20, 115, 55, 0.92); border-color: #7bffa8; }
+    #warning-banner.info { background: rgba(28, 34, 48, 0.92); border-color: rgba(150, 200, 255, 0.7); }
+    #warning-banner.banish { background: rgba(18, 92, 135, 0.94); border-color: #80eaff; box-shadow: 0 0 28px rgba(80, 225, 255, 0.65); }
+
+    #closet-overlay {
+      position: fixed; inset: 0; pointer-events: none; z-index: 12; opacity: 0; transition: opacity 0.2s;
+      background: repeating-linear-gradient(90deg, rgba(12, 8, 6, 0.94) 0px, rgba(12, 8, 6, 0.94) 36px, transparent 36px, transparent 54px),
+                  radial-gradient(circle at center, transparent 28%, rgba(0, 0, 0, 0.92) 90%);
+    }
+    #closet-overlay.visible { opacity: 1; }
+    #damage-flash {
+      position: fixed; inset: 0; pointer-events: none; z-index: 28; opacity: 0; transition: opacity 0.15s;
+      background: radial-gradient(circle, rgba(255, 0, 0, 0.15) 20%, rgba(190, 0, 0, 0.78) 100%);
+    }
+    #damage-flash.visible { opacity: 1; }
+    #banish-flash {
+      position: fixed; inset: 0; pointer-events: none; z-index: 28; opacity: 0; transition: opacity 0.25s;
+      background: radial-gradient(circle, rgba(120, 240, 255, 0.65) 10%, rgba(30, 120, 200, 0.35) 100%);
+    }
+    #banish-flash.visible { opacity: 1; }
+
+    /* Cutscene Caption Overlay */
+    #cutscene-bar {
+      position: fixed; inset: 0; pointer-events: none; z-index: 35; display: none;
+      flex-direction: column; justify-content: space-between; align-items: center;
+    }
+    #cutscene-bar.visible { display: flex; }
+    .letterbox { width: 100%; height: 11%; background: rgba(0, 0, 0, 0.92); }
+    #cutscene-text {
+      background: rgba(12, 10, 16, 0.88); border: 1.5px solid #ffd875; color: #fff;
+      padding: 10px 20px; border-radius: 12px; font-size: 16px; font-weight: 800; margin-bottom: 18px;
+      text-align: center; max-width: 90vw; pointer-events: auto;
+    }
+
+    /* 6-Slot Hotbar */
+    #hotbar-wrap { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 6px; z-index: 24; pointer-events: auto; }
+    #hotbar { display: flex; gap: 5px; background: rgba(16, 18, 24, 0.78); border: 1.5px solid rgba(255, 255, 255, 0.2); padding: 5px; border-radius: 12px; backdrop-filter: blur(6px); }
+    .hotbar-slot {
+      width: 48px; height: 48px; border-radius: 9px; background: rgba(255, 255, 255, 0.07);
+      border: 1.5px solid rgba(255, 255, 255, 0.18); display: flex; flex-direction: column;
+      align-items: center; justify-content: center; cursor: pointer; position: relative;
+    }
+    .hotbar-slot.selected { border-color: #ffd875; background: rgba(255, 216, 117, 0.22); transform: translateY(-3px); }
+    .slot-num { position: absolute; top: 2px; left: 4px; font-size: 9px; font-weight: 800; color: rgba(255, 255, 255, 0.65); }
+    .slot-count { position: absolute; bottom: 2px; right: 4px; font-size: 9px; font-weight: 900; color: #8fe8ff; }
+    .slot-icon { font-size: 19px; line-height: 1; }
+    .slot-name { font-size: 8px; font-weight: 700; color: #efe9dc; margin-top: 2px; max-width: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .drop-btn { height: 44px; padding: 0 10px; border-radius: 10px; background: rgba(155, 45, 45, 0.78); border: 1.5px solid rgba(255, 160, 160, 0.45); color: #fff; font-size: 11px; font-weight: 800; cursor: pointer; }
+
+    /* Roblox Mobile Controls */
+    #touch-controls { position: fixed; inset: 0; pointer-events: none; z-index: 22; }
+    #joystick-zone {
+      position: fixed; left: 16px; bottom: 20px; width: 122px; height: 122px; border-radius: 50%;
+      background: rgba(255, 255, 255, 0.12); border: 2.5px solid rgba(255, 255, 255, 0.28);
+      backdrop-filter: blur(4px); pointer-events: auto; display: flex; align-items: center; justify-content: center;
+    }
+    #joystick-knob {
+      width: 50px; height: 50px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.92), rgba(205, 212, 224, 0.75));
+      border: 2px solid #fff; pointer-events: none;
+    }
+    #right-buttons { position: fixed; right: 14px; bottom: 18px; width: 170px; height: 170px; pointer-events: none; }
+    .rbx-btn {
+      position: absolute; border-radius: 50%; background: rgba(22, 24, 30, 0.6);
+      border: 2.5px solid rgba(255, 255, 255, 0.38); backdrop-filter: blur(5px); color: #fff;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      pointer-events: auto; cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    }
+    .rbx-btn:active { transform: scale(0.9); background: rgba(255, 255, 255, 0.28); }
+    .rbx-btn span { font-size: 8.5px; font-weight: 800; margin-top: 1px; pointer-events: none; }
+    #btn-jump { width: 70px; height: 70px; right: 0; bottom: 0; }
+    #btn-crouch { width: 54px; height: 54px; right: 82px; bottom: 6px; }
+    #btn-crouch.active { background: rgba(243, 208, 138, 0.35); border-color: #f3d08a; }
+    #btn-interact { width: 60px; height: 60px; right: 6px; bottom: 82px; opacity: 0.74; }
+    #btn-interact.highlight { opacity: 1; background: rgba(243, 195, 78, 0.36); border-color: #ffd875; box-shadow: 0 0 18px rgba(255, 216, 117, 0.55); }
+    #btn-light { width: 54px; height: 54px; right: 78px; bottom: 72px; }
+    #btn-light.active { background: rgba(255, 238, 160, 0.34); border-color: #ffe885; }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(6, 5, 10, 0.88); backdrop-filter: blur(8px);
+      display: flex; align-items: center; justify-content: center; z-index: 40; padding: 14px; overflow-y: auto;
+    }
+    .modal-backdrop.hidden { display: none; }
+    .modal-card {
+      width: 100%; max-width: 520px; background: linear-gradient(160deg, #1b1722 0%, #100e14 100%);
+      border: 2px solid rgba(212, 175, 110, 0.45); border-radius: 18px; padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.78); text-align: center; max-height: 92vh; overflow-y: auto;
+    }
+    .modal-title { font-size: 25px; font-weight: 900; letter-spacing: 2px; color: #f3d08a; margin: 0 0 6px; }
+    .modal-sub { font-size: 12.5px; color: #cfc6b4; margin: 0 0 12px; line-height: 1.45; }
+
+    .floor-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .floor-tab {
+      flex: 1; padding: 10px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.05); color: #ddd; font-weight: 800; font-size: 12.5px; cursor: pointer;
+    }
+    .floor-tab.selected { border-color: #70ecff; background: rgba(112, 236, 255, 0.16); color: #fff; }
+    .floor-tab.locked { opacity: 0.48; cursor: not-allowed; }
+
+    .mode-list { display: flex; flex-direction: column; gap: 7px; margin-bottom: 14px; }
+    .mode-card {
+      background: rgba(255, 255, 255, 0.05); border: 2px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px; padding: 10px 12px; text-align: left; cursor: pointer;
+    }
+    .mode-card.selected { border-color: #ffd875; background: rgba(255, 216, 117, 0.14); }
+    .mode-card h4 { margin: 0 0 2px; font-size: 13.5px; color: #fff; display: flex; justify-content: space-between; }
+    .mode-card p { margin: 0; font-size: 11px; color: #cfc6b4; }
+
+    .primary-btn {
+      width: 100%; padding: 13px 18px; border: none; border-radius: 12px;
+      background: linear-gradient(135deg, #e0b15c, #b8822e); color: #140f08;
+      font-size: 14.5px; font-weight: 900; cursor: pointer;
+    }
+    .secondary-btn {
+      width: 100%; margin-top: 8px; padding: 10px 14px; border-radius: 12px;
+      background: rgba(255, 255, 255, 0.08); border: 1.5px solid rgba(255, 255, 255, 0.22);
+      color: #f4f1ea; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+
+    .admin-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin: 10px 0; }
+    .mini-btn { padding: 8px 9px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.08); color: #fff; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+    .mini-btn.danger { border-color: #ff6b6b; color: #ff9a9a; }
+
+    .badge-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; text-align: left; }
+    .badge-item { padding: 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.04); font-size: 11px; opacity: 0.55; }
+    .badge-item.earned { opacity: 1; border-color: #ffd875; background: rgba(255, 216, 117, 0.14); }
+    .badge-item b { display: block; color: #f3d08a; margin-bottom: 2px; }
+
+    .code-input { width: 100%; padding: 12px; font-size: 22px; font-weight: 900; letter-spacing: 5px; text-align: center; border-radius: 10px; border: 2px solid #ffd875; background: #0d0b10; color: #ffd875; margin: 10px 0; }
+    .breaker-row { display: flex; justify-content: center; gap: 10px; margin: 16px 0; flex-wrap: wrap; }
+    .breaker-sw { width: 48px; height: 70px; border-radius: 10px; border: 2px solid #666; background: #2b1818; color: #fff; font-weight: 900; cursor: pointer; font-size: 14px; }
+    .breaker-sw.on { background: #1d5c2b; border-color: #6bff8e; box-shadow: 0 0 14px #4dff88; }
+
+    @media (max-width: 720px) {
+      #hotbar-wrap { bottom: 148px; }
+      .hotbar-slot { width: 40px; height: 40px; }
+      .slot-name { display: none; }
+      #joystick-zone { width: 106px; height: 106px; left: 10px; bottom: 14px; }
+      #joystick-knob { width: 42px; height: 42px; }
+      #right-buttons { right: 10px; bottom: 14px; width: 146px; height: 146px; }
+      #btn-jump { width: 60px; height: 60px; }
+      #btn-crouch { width: 46px; height: 46px; right: 70px; bottom: 4px; }
+      #btn-interact { width: 52px; height: 52px; right: 4px; bottom: 70px; }
+      #btn-light { width: 46px; height: 46px; right: 68px; bottom: 62px; }
+    }
+
+    /* In-Game Chat Box */
+    #chat-box {
+      position: fixed; top: 60px; left: 10px; width: 270px; max-width: 72vw;
+      background: rgba(14, 15, 20, 0.72); border: 1.5px solid rgba(255,255,255,0.2);
+      border-radius: 12px; backdrop-filter: blur(6px); z-index: 26;
+      display: none; flex-direction: column; padding: 8px; pointer-events: auto;
+    }
+    #chat-box.visible { display: flex; }
+    #chat-log {
+      max-height: 120px; overflow-y: auto; font-size: 11.5px; line-height: 1.4;
+      margin-bottom: 6px; color: #f1ece0; text-align: left;
+    }
+    #chat-log div { margin-bottom: 3px; word-break: break-word; }
+    #chat-log b { color: #ffd875; }
+    #chat-form { display: flex; gap: 5px; }
+    #chat-input {
+      flex: 1; min-width: 0; padding: 7px 9px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.25); background: rgba(0,0,0,0.55);
+      color: #fff; font-size: 12px; user-select: text; -webkit-user-select: text;
+    }
+    #chat-send {
+      padding: 0 10px; border-radius: 8px; border: none; background: #e0b15c;
+      color: #140f08; font-weight: 800; font-size: 11.5px; cursor: pointer;
+    }
+    .mp-box {
+      background: rgba(255,255,255,0.05); border: 1.5px solid rgba(112,236,255,0.35);
+      border-radius: 12px; padding: 10px; margin-bottom: 10px; text-align: left;
+    }
+    .mp-row { display: flex; gap: 6px; margin-top: 6px; }
+    .mp-input {
+      flex: 1; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.25);
+      background: #0d0b10; color: #fff; font-size: 13px; user-select: text; -webkit-user-select: text;
+    }
+    .mp-players { font-size: 11.5px; color: #9ff2ff; margin-top: 6px; }
+
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Top HUD -->
+  <div id="top-hud">
+    <div class="hud-left">
+      <button id="btn-menu" class="rbx-top-btn" title="Menü">☰</button>
+            <button id="btn-chat-toggle" class="rbx-top-btn" title="Sohbet (Chat)">💬</button>
+      <button id="btn-cam-toggle" class="rbx-top-btn" title="1. / 3. Şahıs Kamera">📷</button>
+      <button id="btn-fullscreen" class="rbx-top-btn" title="Tam Ekran">⛶</button>
+      <button id="btn-mute" class="rbx-top-btn" title="Ses">🔊</button>
+      <button id="btn-badges" class="rbx-top-btn" title="Rozetler">🏆</button>
+      <button id="btn-admin" class="rbx-top-btn admin-btn" title="Admin Panel">⚙️</button>
+      <div class="room-badge">
+        <div class="room-num">
+          <span id="hud-room">ODA 0001 / 0100</span>
+          <span id="master-star" class="master-star" title="Tüm Rozetler Tamamlandı!">⭐</span>
+        </div>
+        <div id="hud-theme" class="room-theme">Otel Lobisi</div>
+      </div>
+    </div>
+    <div class="hud-right">
+      <div class="status-row">
+        <div class="status-pill gold-pill"><span>🪙</span><span id="gold-text">0</span></div>
+        <div class="status-pill bat-pill"><span>🔋</span><span id="bat-text">100%</span></div>
+        <div class="status-pill">
+          <span>CAN</span>
+          <div class="hp-bar-wrap"><div id="hp-fill" class="hp-bar-fill"></div></div>
+          <span id="hp-text">100</span>
+        </div>
+      </div>
+      <div class="inv-row">
+        <div id="chip-key" class="inv-chip">🔑 Anahtar</div>
+        <div id="chip-speed" class="inv-chip">⚡ Hız Boost</div>
+        <div id="chip-stones" class="inv-chip">💎 Işık Taşı: 0/2</div>
+        <div id="chip-paper" class="inv-chip">📄 Kağıt: 0/1</div>
+        <div id="chip-books" class="inv-chip">📕 Kitap: 0/8</div>
+        <div id="chip-code" class="inv-chip">🔢 Şifre: --------</div>
+        <div id="chip-batteries" class="inv-chip">🔋 Batarya: 0/10</div>
+        <div id="chip-gens" class="inv-chip">⚡ Jeneratör: A</div>
+        <div id="chip-valves" class="inv-chip">🔧 Vana: 0/2</div>
+      </div>
+    </div>
+  </div>
+
+  
+  <div id="chat-box">
+    <div id="chat-log"><div><b>Sistem:</b> Sohbete hoş geldin!</div></div>
+    <form id="chat-form">
+      <input id="chat-input" type="text" maxlength="120" placeholder="Mesaj yaz..." autocomplete="off" />
+      <button id="chat-send" type="submit">Gönder</button>
+    </form>
+  </div>
+
+  <div id="crosshair"></div>
+  <div id="interact-prompt">Etkileş</div>
+  <div id="warning-banner"></div>
+  <div id="closet-overlay"></div>
+  <div id="damage-flash"></div>
+  <div id="banish-flash"></div>
+
+  <div id="cutscene-bar">
+    <div class="letterbox"></div>
+    <div id="cutscene-text">...</div>
+    <div class="letterbox"></div>
+  </div>
+
+  <div id="hotbar-wrap">
+    <div id="hotbar"></div>
+    <button id="btn-drop" class="drop-btn" title="Yere Bırak (G)">⬇ Bırak</button>
+  </div>
+
+  <div id="touch-controls">
+    <div id="joystick-zone"><div id="joystick-knob"></div></div>
+    <div id="right-buttons">
+      <button id="btn-jump" class="rbx-btn">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
+        <span>ZIPLA</span>
+      </button>
+      <button id="btn-crouch" class="rbx-btn">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12l7 7 7-7"/></svg>
+        <span>EĞİL</span>
+      </button>
+      <button id="btn-interact" class="rbx-btn">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/><path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+        <span>AL / AÇ</span>
+      </button>
+      <button id="btn-light" class="rbx-btn active">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <span>KULLAN</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ELEVATOR LOBBY -->
+  <div id="start-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <h1 class="modal-title" style="margin:0;">DOORS 1 & 2</h1>
+        <select id="lang-select" class="mp-input" style="max-width:138px; padding:6px 8px; font-size:12px;">
+          <option value="tr">🇹🇷 Türkçe</option>
+          <option value="en">🇬🇧 English</option>
+          <option value="az">🇦🇿 Azərbaycanca</option>
+          <option value="es">🇪🇸 Español</option>
+          <option value="pt">🇵🇹 Português</option>
+        </select>
+      </div>
+      <div class="mp-box">
+        <div style="display:flex; gap:6px; align-items:center;">
+          <input id="player-name-input" class="mp-input" maxlength="16" placeholder="Oyuncu Adın (örn: BaconPro)" />
+          <button id="btn-save-name" class="mini-btn" style="padding:8px 12px;">İsim Kaydet</button>
+        </div>
+        <div class="mp-row">
+          <button id="btn-gender-boy" class="mini-btn" style="flex:1; border-color:#70ecff; background:rgba(112,236,255,0.2);">👦 Erkek</button>
+          <button id="btn-gender-girl" class="mini-btn" style="flex:1;">👧 Kız</button>
+          <select id="avatar-select" class="mp-input" style="flex:1.6;"></select>
+        </div>
+        <div class="mp-row">
+          <select id="country-select" class="mp-input" style="flex:1;">
+            <option value="TR">🇹🇷 Türkiye</option>
+            <option value="AZ">🇦🇿 Azerbaycan</option>
+            <option value="DE">🇩🇪 Almanya</option>
+            <option value="US">🇺🇸 ABD</option>
+            <option value="GB">🇬🇧 İngiltere</option>
+            <option value="FR">🇫🇷 Fransa</option>
+            <option value="RU">🇷🇺 Rusya</option>
+            <option value="BR">🇧🇷 Brezilya</option>
+            <option value="JP">🇯🇵 Japonya</option>
+            <option value="GL">🌍 Global</option>
+          </select>
+          <button id="btn-host-room" class="mini-btn" style="border-color:#70ecff; color:#9ff2ff; padding:8px 12px;">🏠 Oda Kur</button>
+          <button id="btn-refresh-rooms" class="mini-btn" title="Odaları Yenile">🔄</button>
+        </div>
+        <div id="country-room-list" style="margin-top:8px; max-height:110px; overflow-y:auto; display:flex; flex-direction:column; gap:5px;"></div>
+        <div id="mp-status" class="mp-players">Ülke seçip oda kurabilir veya açık bir odaya katılabilirsin.</div>
+      </div>
+      <button id="btn-resume-saved" class="secondary-btn" style="display:none; margin-bottom:10px; border-color:#ffd875; color:#ffd875;">💾 KAYITLI İLERLEMEDEN DEVAM ET</button>
+      <p class="modal-sub">Katını ve oyun modunu seç:</p>
+      <div class="floor-tabs">
+        <button class="floor-tab selected" data-floor="hotel">🏨 DOORS 1: Hotel (1–100)</button>
+        <button class="floor-tab" data-floor="mines">⛏️ DOORS 2: Mines (101–200)</button>
+        <button class="floor-tab locked" title="Yakında!">🏰 Kale (Yakında)</button>
+      </div>
+      <div class="mode-list">
+        <div class="mode-card selected" data-mode="normal">
+          <h4><span>🎮 Normal Mod (Modifiyersiz)</span><span>🏆 Rozet Açık</span></h4>
+          <p>Tüm canavarlar, boss odaları, dükkanlar ve hikayeli geçişler.</p>
+        </div>
+        <div class="mode-card" data-mode="rush">
+          <h4><span>⚡ Rush Mode Modifier</span><span>🔥 Aksiyon</span></h4>
+          <p>Her 5 odada bir sadece Rush gelir! Kilit, eşya ve diğer canavarlar yok.</p>
+        </div>
+        <div class="mode-card" data-mode="admin">
+          <h4><span>⚙️ Admin Paneli Modifier</span><span>🚫 Rozet Kapalı</span></h4>
+          <p>Hotel/Mines oda atlama, hız ayarı, tüm eşyalar ve canavar spawnlama.</p>
+        </div>
+      </div>
+      <button id="btn-start" class="primary-btn">OYUNA BAŞLA</button>
+      <button id="btn-lobby-badges" class="secondary-btn">🏆 ROZETLERİ GÖR</button>
+    </div>
+  </div>
+
+  <!-- ADMIN PANEL -->
+  <div id="admin-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2 class="modal-title" style="font-size:21px; color:#70ecff;">ADMIN PANELİ</h2>
+      <div style="text-align:left; font-size:12px; margin-bottom:8px;">
+        <label>Hız: <b id="admin-spd-val">1.0x</b></label>
+        <input id="admin-speed" type="range" min="0.5" max="3.0" step="0.1" value="1.0" style="width:100%;" />
+      </div>
+      <div style="display:flex; gap:6px; margin-bottom:8px;">
+        <input id="admin-room-input" type="number" min="1" max="200" value="150" style="flex:1; padding:8px; border-radius:8px; background:#0d0b10; color:#fff; border:1px solid #555;" />
+        <button id="btn-admin-tp" class="mini-btn" style="background:#3a5f8a;">Odaya Git (1-200)</button>
+      </div>
+      <div style="display:flex; gap:6px; margin-bottom:8px;">
+        <button id="btn-admin-hotel" class="mini-btn" style="flex:1;">🏨 Hotel (1)</button>
+        <button id="btn-admin-mines" class="mini-btn" style="flex:1;">⛏️ Mines (101)</button>
+      </div>
+      <div class="admin-grid">
+        <button class="mini-btn" data-spawn-item="bulklight">🔦 Büyük Fener</button>
+        <button class="mini-btn" data-spawn-item="minerlight">⛑️ Maden Feneri</button>
+        <button class="mini-btn" data-spawn-item="glowstick">🧪 Atılan Işık (x5)</button>
+        <button class="mini-btn" data-spawn-item="bandagepack">🩹 Bandaj Paketi</button>
+        <button class="mini-btn" data-spawn-item="batterypack">🔋 Pil Paketi</button>
+        <button class="mini-btn" data-spawn-item="crescent">🌙 Hilal İşareti</button>
+        <button class="mini-btn" data-spawn-item="lockpick">🗝️ Maymuncuk</button>
+        <button class="mini-btn" data-spawn-item="ayran">🥛 Ayran (+40)</button>
+        <button class="mini-btn" data-spawn-item="vitamin">💊 Vitamin</button>
+        <button class="mini-btn" data-spawn-item="candle">🕯️ Mum</button>
+        <button class="mini-btn" id="btn-admin-gold">🪙 +500 Altın</button>
+        <button class="mini-btn" id="btn-admin-heal">❤️ Full Can & Pil</button>
+        <button class="mini-btn danger" data-spawn-mob="rush">👻 Rush</button>
+        <button class="mini-btn danger" data-spawn-mob="ambush">💚 Ambush</button>
+        <button class="mini-btn danger" data-spawn-mob="seek">👁️ Seek</button>
+        <button class="mini-btn danger" data-spawn-mob="grumble">🕷️ Grumble</button>
+      </div>
+      <button id="btn-close-admin" class="secondary-btn">KAPAT</button>
+    </div>
+  </div>
+
+  <!-- BADGES MODAL -->
+  <div id="badges-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2 class="modal-title" style="font-size:21px;">ROZETLER (BADGES)</h2>
+      <p class="modal-sub">Hepsini tamamlayınca üstte ⭐ Yıldız çıkar!</p>
+      <div id="badge-list" class="badge-grid"></div>
+      <button id="btn-close-badges" class="secondary-btn">KAPAT</button>
+    </div>
+  </div>
+
+  <!-- PADLOCK / GENERATOR CODE MODAL -->
+  <div id="padlock-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2 id="padlock-title" class="modal-title" style="font-size:21px;">ŞİFRE GİRİŞİ</h2>
+      <p id="padlock-hint" class="modal-sub">Şifreyi gir:</p>
+      <input id="padlock-input" class="code-input" maxlength="8" placeholder="________" />
+      <button id="btn-padlock-auto" class="secondary-btn" style="margin-bottom:8px;">📄 Kodu Otomatik Yaz</button>
+      <button id="btn-padlock-submit" class="primary-btn">ONAYLA</button>
+      <button id="btn-padlock-close" class="secondary-btn">İPTAL</button>
+    </div>
+  </div>
+
+  <!-- BREAKER MINI-GAME MODAL -->
+  <div id="breaker-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2 class="modal-title" style="font-size:21px; color:#70ecff;">ASANSÖR ŞALTERİ</h2>
+      <p class="modal-sub">10 Bataryayı taktın! Tüm şalterleri YEŞİL yap:</p>
+      <div id="breaker-row" class="breaker-row"></div>
+      <button id="btn-breaker-close" class="secondary-btn">KAPAT</button>
+    </div>
+  </div>
+
+  <!-- HOTEL 100 -> MINES TRANSITION MODAL -->
+  <div id="hotel-end-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2 class="modal-title" style="color:#ff9b4d;">ASANSÖR DÜŞTÜ!</h2>
+      <p class="modal-sub">Figure asansör halatlarını kopardı ve yeraltı madenlerine düştün! Eşyaların ve canın korundu.</p>
+      <button id="btn-go-mines" class="primary-btn">DEVAM ET (THE MINES - ODA 101)</button>
+      <button id="btn-hotel-lobby" class="secondary-btn">LOBİYE DÖN</button>
+    </div>
+  </div>
+
+  <!-- MINES 200 ENDING MODAL -->
+  <div id="mines-end-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2 class="modal-title" style="color:#80eaff;">DEVAM EDECEK...</h2>
+      <p class="modal-sub">Kale kapısını açtın! Grumble saldırdı ama arkadan gelen Seek, Grumble'ı siyah sıvısıyla kapladı. (Floor 3: Kale Yakında!)</p>
+      <button id="btn-mines-lobby" class="primary-btn">ASANSÖR LOBİSİNE DÖN</button>
+    </div>
+  </div>
+
+  <!-- PAUSE / DEATH -->
+  <div id="pause-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2 class="modal-title" style="font-size:24px;">DURAKLATILDI</h2>
+      <p id="pause-info" class="modal-sub">Oda 0001</p>
+      <button id="btn-resume" class="primary-btn">DEVAM ET</button>
+      <button id="btn-restart-pause" class="secondary-btn">ASANSÖR LOBİSİNE DÖN</button>
+    </div>
+  </div>
+
+  <div id="death-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2 class="modal-title" style="color:#ff5b5b;">YAKALANDIN!</h2>
+      <p id="death-reason" class="modal-sub">Bir varlık tarafından yakalandın.</p>
+      <button id="btn-retry-room" class="primary-btn">BU ODADAN DEVAM ET</button>
+      <button id="btn-restart-death" class="secondary-btn">ASANSÖR LOBİSİNE DÖN</button>
+    </div>
+  </div>
+
+  <script>
+  (function() {
+    'use strict';
+
+    // ==================== ITEM DEFINITIONS ====================
+    const ITEM_DEFS = {
+      flashlight:  { id: 'flashlight',  name: 'Fener',         icon: '🔦', toggleable: true, usesBattery: true, price: 100 },
+      bulklight:   { id: 'bulklight',   name: 'Büyük Fener',   icon: '💡', toggleable: true, usesBattery: true, price: 350 },
+      minerlight:  { id: 'minerlight',  name: 'Maden Feneri',  icon: '⛑️', toggleable: true, usesBattery: true, price: 250 },
+      lighter:     { id: 'lighter',     name: 'Çakmak',        icon: '🔥', toggleable: true, price: 100 },
+      candle:      { id: 'candle',      name: 'Mum',           icon: '🕯️', toggleable: true, price: 200 },
+      glowstick:   { id: 'glowstick',   name: 'Atılan Işık',   icon: '🧪', throwable: true, defaultCount: 5, price: 50 },
+      vitamin:     { id: 'vitamin',     name: 'Vitamin',       icon: '💊', consumable: true, price: 100 },
+      ayran:       { id: 'ayran',       name: 'Ayran',         icon: '🥛', consumable: true, price: 100 },
+      bandagepack: { id: 'bandagepack', name: 'Bandaj Paketi', icon: '🩹', consumable: true, defaultCount: 4, price: 100 },
+      batterypack: { id: 'batterypack', name: 'Pil Paketi',    icon: '🔋', consumable: true, defaultCount: 4, price: 100 },
+      lockpick:    { id: 'lockpick',    name: 'Maymuncuk',     icon: '🗝️', tool: true, price: 100 },
+      crescent:    { id: 'crescent',    name: 'Hilal',         icon: '🌙', banish: true, price: 500 }
+    };
+
+    const BADGE_DEFS = [
+      { id: 'surv_rush',    name: 'Rush Kurtulanı', desc: 'Rush saldırısından sağ çık.' },
+      { id: 'surv_ambush',  name: 'Ambush Ustası',  desc: 'Ambush saldırısından sağ çık.' },
+      { id: 'surv_seek',    name: 'Seek Koşucusu',  desc: 'Seek kovalamacasını atlat.' },
+      { id: 'surv_figure',  name: 'Figure Kaçağı',  desc: 'Figure odasını tamamla.' },
+      { id: 'surv_grumble', name: 'Grumble Avı',    desc: 'Oda 150 Grumble Yuvasını geç.' },
+      { id: 'ban_rush',     name: 'Rush Avcısı',    desc: 'Rush\'a Hilal İşareti bas.' },
+      { id: 'ban_ambush',   name: 'Ambush Avcısı',  desc: 'Ambush\'a Hilal İşareti bas.' },
+      { id: 'ban_seek',     name: 'Seek Avcısı',    desc: 'Seek\'e Hilal İşareti bas.' },
+      { id: 'ban_figure',   name: 'Figure Avcısı',  desc: 'Figure\'e Hilal İşareti bas.' }
+    ];
+
+    // ==================== AUDIO SYNTHESIZER ====================
+    const Sound = {
+      ctx: null, muted: false,
+      init() {
+        if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      },
+      tone(freq, type, dur, vol = 0.15, slideTo = null, delay = 0) {
+        if (this.muted || !this.ctx) return;
+        try {
+          const now = this.ctx.currentTime + delay, osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+          osc.type = type; osc.frequency.setValueAtTime(freq, now);
+          if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + dur);
+          g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(g); g.connect(this.ctx.destination); osc.start(now); osc.stop(now + dur);
+        } catch (e) {}
+      },
+      noise(dur, vol = 0.18, fFreq = 800, fType = 'lowpass', delay = 0) {
+        if (this.muted || !this.ctx) return;
+        try {
+          const bs = Math.max(128, Math.floor(this.ctx.sampleRate * dur)), buf = this.ctx.createBuffer(1, bs, this.ctx.sampleRate);
+          const d = buf.getChannelData(0); for (let i = 0; i < bs; i++) d[i] = Math.random() * 2 - 1;
+          const src = this.ctx.createBufferSource(); src.buffer = buf;
+          const fl = this.ctx.createBiquadFilter(); fl.type = fType; fl.frequency.value = fFreq;
+          const g = this.ctx.createGain(), now = this.ctx.currentTime + delay;
+          g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          src.connect(fl); fl.connect(g); g.connect(this.ctx.destination); src.start(now);
+        } catch (e) {}
+      },
+      step(c) { this.tone(c ? 75 : 108, 'triangle', 0.06, c ? 0.04 : 0.08, 45); },
+      doorOpen() { this.tone(165, 'sawtooth', 0.25, 0.11, 88); this.tone(240, 'triangle', 0.18, 0.08, 120, 0.04); },
+      doorBash() { this.noise(0.18, 0.3, 450); this.tone(95, 'square', 0.15, 0.2, 42); },
+      locked() { this.tone(140, 'square', 0.08, 0.12, 95); this.tone(110, 'square', 0.09, 0.12, 75, 0.09); },
+      unlock() { this.tone(440, 'triangle', 0.08, 0.14, 660); this.tone(720, 'sine', 0.14, 0.14, 880, 0.07); },
+      pickup() { this.tone(660, 'sine', 0.1, 0.13, 880); this.tone(990, 'sine', 0.16, 0.13, 1320, 0.08); },
+      coin() { this.tone(1180, 'sine', 0.09, 0.14, 1560); this.tone(1560, 'sine', 0.16, 0.13, 2090, 0.06); },
+      buy() { this.tone(880, 'triangle', 0.08, 0.15); this.tone(1320, 'sine', 0.18, 0.16, 1760, 0.07); },
+      drawer() { this.noise(0.14, 0.12, 520); this.tone(145, 'triangle', 0.12, 0.1, 95); },
+      safeOpen() { this.tone(220, 'square', 0.1, 0.14); this.tone(330, 'triangle', 0.2, 0.14, 190, 0.08); },
+      switchClick() { this.tone(920, 'square', 0.035, 0.11, 480); },
+      lighterFlick() { this.noise(0.12, 0.15, 2400, 'highpass'); this.tone(640, 'triangle', 0.06, 0.1, 320); },
+      drink() { this.tone(310, 'sine', 0.12, 0.13, 520); this.tone(420, 'sine', 0.14, 0.13, 680, 0.12); },
+      drop() { this.tone(180, 'triangle', 0.09, 0.12, 95); },
+      closet() { this.tone(130, 'triangle', 0.16, 0.14, 70); },
+      flicker() { this.noise(0.16, 0.14, 1900, 'bandpass'); this.tone(60, 'sawtooth', 0.14, 0.09, 52); },
+      rushWarn() { this.noise(1.1, 0.18, 340); this.tone(58, 'sawtooth', 1.0, 0.14, 110); },
+      rushRoar() { this.noise(1.5, 0.45, 950); this.tone(95, 'sawtooth', 1.4, 0.3, 34); this.tone(185, 'square', 1.0, 0.14, 48); },
+      ambushScreech() { this.noise(1.1, 0.36, 2400, 'bandpass'); this.tone(720, 'sawtooth', 0.9, 0.22, 140); this.tone(980, 'sawtooth', 0.48, 0.18, 310, 0.12); },
+      seekPulse() { this.tone(72, 'sine', 0.2, 0.24, 38); this.tone(144, 'sawtooth', 0.14, 0.1, 88); },
+      seekRoar() { this.noise(0.75, 0.28, 1300); this.tone(220, 'sawtooth', 0.65, 0.2, 80); },
+      figureStep() { this.tone(52, 'triangle', 0.22, 0.28, 26); },
+      figureGrowl() { this.noise(0.8, 0.28, 420); this.tone(78, 'sawtooth', 0.75, 0.26, 46); },
+      grumbleRoar() { this.noise(0.6, 0.25, 650); this.tone(160, 'sawtooth', 0.5, 0.2, 65); },
+      giggleLaugh() { this.tone(780, 'sine', 0.1, 0.15, 980); this.tone(860, 'sine', 0.1, 0.15, 1120, 0.11); },
+      batSqueak() { this.tone(1400, 'triangle', 0.08, 0.12, 1900); },
+      banish() { this.tone(523, 'sine', 0.45, 0.22, 1046); this.tone(784, 'triangle', 0.55, 0.2, 1568, 0.06); },
+      hurt() { this.noise(0.35, 0.35, 900); this.tone(120, 'sawtooth', 0.35, 0.25, 38); },
+      win() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 'triangle', 0.28, 0.16, null, i * 0.13)); },
+      spookyAmbient() {
+        const pick = Math.floor(Math.random() * 4);
+        if (pick === 0) { this.noise(0.9, 0.08, 320); this.tone(92, 'sine', 0.85, 0.06, 62); }
+        else if (pick === 1) { this.tone(240, 'triangle', 0.35, 0.07, 175); this.tone(185, 'triangle', 0.4, 0.06, 130, 0.2); }
+        else if (pick === 2) { this.noise(1.1, 0.09, 1400, 'bandpass'); }
+        else { this.tone(580, 'sine', 0.5, 0.05, 420); this.tone(410, 'sine', 0.6, 0.04, 310, 0.25); }
+      }
+    };
+
+    // ==================== SCHEDULE ====================
+    const HOTEL_RUSH = new Set([14, 21, 26, 62, 89, 95]);
+    const MINES_RUSH = new Set([114, 123, 134, 159, 162]);
+    const LOCKED_ROOMS = new Set([3, 6, 9, 12, 16, 19, 24, 29, 32, 47, 54, 59, 66, 70, 87, 92, 97, 105, 111, 118, 127, 138, 156, 166, 175, 191]);
+    const RAT_ROOMS = new Set([124, 150, 174]);
+
+    function isRushRoom(n) {
+      if (state.mode === 'rush') return n % 5 === 0;
+      return HOTEL_RUSH.has(n) || MINES_RUSH.has(n);
+    }
+    function isAmbushRoom(n) { return state.mode !== 'rush' && (n === 72 || n === 172); }
+    function isSeekRoom(n) {
+      if (state.mode === 'rush') return false;
+      return (n >= 35 && n <= 45) || (n >= 75 && n <= 85) || (n >= 142 && n <= 149) || (n >= 178 && n <= 185);
+    }
+    function isFigureRoom(n) { return state.mode !== 'rush' && (n === 50 || n === 100); }
+
+    const HOTEL_THEMES = [
+      { name: 'Otel Lobisi', wall: 0x5d4336, trim: 0x38251c, floor: 0x4b1d24, ceil: 0x2b201b, light: 0xffd9a0 },
+      { name: 'Altın Koridor', wall: 0x6a5534, trim: 0x3b2c16, floor: 0x2a2433, ceil: 0x262018, light: 0xffe4a8 },
+      { name: 'Zümrüt Salon', wall: 0x27473c, trim: 0x1a2b24, floor: 0x3b2820, ceil: 0x1a2621, light: 0xcfffe5 },
+      { name: 'Bordo Çalışma', wall: 0x56262e, trim: 0x2c1418, floor: 0x2d241e, ceil: 0x231618, light: 0xffc8b8 }
+    ];
+    const MINES_THEMES = [
+      { name: 'Taş Maden Tüneli', wall: 0x363942, trim: 0x4b3624, floor: 0x22242a, ceil: 0x1a1c21, light: 0xffb86c },
+      { name: 'Raylı Galeri', wall: 0x2d353d, trim: 0x3e2d1d, floor: 0x1e2228, ceil: 0x15181c, light: 0x9ed8ff },
+      { name: 'Derin Mağara', wall: 0x322b38, trim: 0x28212b, floor: 0x1c1922, ceil: 0x121016, light: 0xc4a4ff },
+      { name: 'Su Sızıntılı Tünel', wall: 0x243b3e, trim: 0x33281d, floor: 0x182528, ceil: 0x121c1e, light: 0x8effe0 }
+    ];
+
+    function makePatternTexture(c1, c2, mode) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const g = c.getContext('2d'); g.fillStyle = c1; g.fillRect(0, 0, 256, 256); g.fillStyle = c2;
+      if (mode === 'stripes') { g.globalAlpha = 0.08; g.fillRect(0, 224, 256, 32); g.globalAlpha = 1; }
+      else if (mode === 'stone') { for (let y = 0; y < 256; y += 32) { g.fillRect(0, y, 256, 3); g.fillRect(((y * 2) % 128) + 64, y, 4, 32); } }
+      else if (mode === 'wood') { for (let y = 0; y < 256; y += 32) { g.fillRect(0, y, 256, 3); g.fillRect((y * 3) % 256, y, 3, 32); } }
+      else if (mode === 'carpet') { for (let y = 0; y < 256; y += 32) for (let x = 0; x < 256; x += 32) if (((x + y) / 32) % 2 === 0) g.fillRect(x + 4, y + 4, 24, 24); }
+      const tex = new THREE.CanvasTexture(c); tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function makeDoorNumberTexture(numStr, locked) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+      const g = c.getContext('2d'); g.fillStyle = '#2d2217'; g.fillRect(0, 0, 256, 128);
+      g.strokeStyle = locked ? '#ffcf5c' : '#d4af6e'; g.lineWidth = 8; g.strokeRect(8, 8, 240, 112);
+      g.fillStyle = locked ? '#ffe082' : '#f5deb3'; g.font = 'bold 54px Georgia, serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(numStr, 128, 66);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makePriceSignTexture(title, price) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+      const g = c.getContext('2d'); g.fillStyle = '#1c1610'; g.fillRect(0, 0, 256, 128);
+      g.strokeStyle = '#ffd700'; g.lineWidth = 6; g.strokeRect(6, 6, 244, 116);
+      g.fillStyle = '#fff5da'; g.font = 'bold 28px sans-serif'; g.textAlign = 'center'; g.fillText(title, 128, 46);
+      g.fillStyle = '#ffd859'; g.font = 'bold 32px sans-serif'; g.fillText(`${price} ALTIN`, 128, 94);
+      return new THREE.CanvasTexture(c);
+    }
+
+    // ==================== THREE.JS SETUP ====================
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x060509);
+    scene.fog = new THREE.FogExp2(0x060509, 0.036);
+
+    const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 140);
+    const flashlight = new THREE.SpotLight(0xfff1c9, 2.5, 34, Math.PI / 4.2, 0.45, 1.1);
+    const flashTarget = new THREE.Object3D();
+    scene.add(flashlight, flashTarget); flashlight.target = flashTarget;
+
+    const handFlameLight = new THREE.PointLight(0xffa448, 0, 14);
+    scene.add(handFlameLight);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.44));
+
+    const handRoot = new THREE.Group(); handRoot.position.set(0.32, -0.26, -0.48);
+    camera.add(handRoot); scene.add(camera);
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ==================== 3D MODELS ====================
+    function createItemModel(type) {
+      const g = new THREE.Group();
+      if (type === 'flashlight' || type === 'bulklight') {
+        const big = type === 'bulklight';
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(big ? 0.065 : 0.045, big ? 0.06 : 0.04, big ? 0.34 : 0.28, 12), new THREE.MeshStandardMaterial({ color: big ? 0x1a3048 : 0x262930, metalness: 0.7, roughness: 0.3 }));
+        body.rotation.x = Math.PI / 2;
+        const head = new THREE.Mesh(new THREE.CylinderGeometry(big ? 0.09 : 0.065, big ? 0.065 : 0.045, 0.08, 12), new THREE.MeshStandardMaterial({ color: big ? 0x70ecff : 0xd4af6e, metalness: 0.8, roughness: 0.25 }));
+        head.rotation.x = Math.PI / 2; head.position.z = -0.17;
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(big ? 0.08 : 0.055, 12), new THREE.MeshBasicMaterial({ color: big ? 0xd8ffff : 0xfff5c0 }));
+        lens.rotation.y = Math.PI; lens.position.z = -0.215;
+        g.add(body, head, lens);
+      } else if (type === 'minerlight') {
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xe6b822, metalness: 0.5, roughness: 0.35 }));
+        const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.04, 10), new THREE.MeshBasicMaterial({ color: 0xfff8cc }));
+        lamp.rotation.x = Math.PI / 2; lamp.position.set(0, 0.04, -0.08);
+        g.add(dome, lamp);
+      } else if (type === 'glowstick') {
+        const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.22, 10), new THREE.MeshStandardMaterial({ color: 0x3dff9e, emissive: 0x20cc77, emissiveIntensity: 0.9 }));
+        stick.rotation.z = 0.4; g.add(stick);
+      } else if (type === 'lighter') {
+        const cm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.11, 0.035), new THREE.MeshStandardMaterial({ color: 0xd4a438, metalness: 0.85, roughness: 0.25 }));
+        const fl = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.06, 8), new THREE.MeshBasicMaterial({ color: 0xff8c24 }));
+        fl.position.set(0, 0.085, 0); fl.name = 'flame'; g.add(cm, fl);
+      } else if (type === 'candle') {
+        const wax = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.16, 12), new THREE.MeshStandardMaterial({ color: 0xf4ecd8, roughness: 0.7 }));
+        const fl = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.055, 8), new THREE.MeshBasicMaterial({ color: 0xffb84d }));
+        fl.position.y = 0.11; fl.name = 'flame'; g.add(wax, fl);
+      } else if (type === 'vitamin') {
+        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.14, 12), new THREE.MeshStandardMaterial({ color: 0x259b4c, roughness: 0.4 }));
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.035, 12), new THREE.MeshStandardMaterial({ color: 0xf5f5f5 }));
+        c.position.y = 0.085; g.add(b, c);
+      } else if (type === 'ayran') {
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.04, 0.14, 14), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.051, 0.048, 0.045, 14), new THREE.MeshStandardMaterial({ color: 0x2585e8 }));
+        g.add(cup, band);
+      } else if (type === 'bandagepack') {
+        const box = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.05), new THREE.MeshStandardMaterial({ color: 0xf4f4f4 }));
+        const cross = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, 0.055), new THREE.MeshBasicMaterial({ color: 0xe03a3a }));
+        g.add(box, cross);
+      } else if (type === 'batterypack') {
+        const bat = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.13, 12), new THREE.MeshStandardMaterial({ color: 0x2088ff, metalness: 0.6 }));
+        const top = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.03, 12), new THREE.MeshStandardMaterial({ color: 0xffb82e, metalness: 0.8 }));
+        top.position.y = 0.065; g.add(bat, top);
+      } else if (type === 'lockpick') {
+        const h = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 0.14), new THREE.MeshStandardMaterial({ color: 0x4a515c, metalness: 0.8 }));
+        const t = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.012, 0.12), new THREE.MeshStandardMaterial({ color: 0xd0d8e0, metalness: 0.9 }));
+        t.position.set(0, 0.008, -0.11); g.add(h, t);
+      } else if (type === 'crescent') {
+        const mat = new THREE.MeshStandardMaterial({ color: 0x70ecff, emissive: 0x2299cc, emissiveIntensity: 0.85, metalness: 0.7, roughness: 0.2 });
+        const outer = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.022, 10, 24, Math.PI * 1.45), mat); outer.rotation.z = Math.PI * 0.3;
+        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.03, 0), new THREE.MeshBasicMaterial({ color: 0xffe885 })); star.position.set(0.04, 0.02, 0);
+        g.add(outer, star);
+      }
+      return g;
+    }
+
+    function createGoldCoinMesh() {
+      const g = new THREE.Group();
+      const gm = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0x6b4b00, emissiveIntensity: 0.35, metalness: 0.92, roughness: 0.18 });
+      const d = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.035, 18), gm); d.rotation.x = Math.PI / 2;
+      const r = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.018, 8, 18), gm);
+      g.add(d, r); return g;
+    }
+
+
+    // ==================== BACON HAIR 3D CHARACTER ====================
+    function makeNameSprite(nameText) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+      const g = c.getContext('2d');
+      g.fillStyle = 'rgba(10,10,14,0.68)'; g.fillRect(16, 10, 224, 44);
+      g.strokeStyle = '#ffd875'; g.lineWidth = 3; g.strokeRect(16, 10, 224, 44);
+      g.fillStyle = '#ffffff'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(nameText || 'Bacon', 128, 32);
+      const tex = new THREE.CanvasTexture(c);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+      sp.scale.set(1.5, 0.38, 1);
+      sp.position.y = 2.45;
+      return sp;
+    }
+
+    const AVATARS = {
+      boy: [
+        { id: 'bacon_boy',  name: '🥓 Bacon Boy',   skin: 0xf1c27d, torso: 0x1e222a, inner: 0x455a75, pants: 0x262933, hair: 0x6b3a20, style: 'bacon',  tall: 1.0 },
+        { id: 'emo_boy',    name: '🖤 Emo Boy',     skin: 0xf5d6c6, torso: 0x141418, inner: 0x5c1828, pants: 0x111115, hair: 0x0d0d10, style: 'emo',    tall: 1.0 },
+        { id: 'slender',    name: '🕴️ Slender',     skin: 0xe6d2c0, torso: 0x101014, inner: 0x25252b, pants: 0x0c0c10, hair: 0x181518, style: 'spiky',  tall: 1.24 },
+        { id: 'noob',       name: '🟨 Noob',        skin: 0xf5cd30, torso: 0x0d69ac, inner: 0x0d69ac, pants: 0x4b974b, pants2: 0x4b974b, hair: 0xf5cd30, style: 'bald', tall: 1.0 },
+        { id: 'gamer_boy',  name: '🎧 Gamer Boy',   skin: 0xefc088, torso: 0x8f1d2c, inner: 0x1e1e24, pants: 0x1d222e, hair: 0x2b1d14, style: 'cap',    tall: 1.0 }
+      ],
+      girl: [
+        { id: 'bacon_girl', name: '🥓 Kız Bacon',   skin: 0xf5cba7, torso: 0xc24c78, inner: 0xf4d0dc, pants: 0x2d2433, hair: 0x733f22, style: 'ponytail', tall: 1.0 },
+        { id: 'emo_girl',   name: '💜 Emo Kız',     skin: 0xf6dfd4, torso: 0x18141c, inner: 0x7a33a8, pants: 0x141218, hair: 0x14101a, style: 'emo',      tall: 1.0 },
+        { id: 'preppy',     name: '🌸 Preppy Kız',  skin: 0xf7d0b5, torso: 0xf58cb4, inner: 0xffffff, pants: 0x4e7ac7, hair: 0xf2d16b, style: 'long',     tall: 1.0 },
+        { id: 'cyber_girl', name: '💎 Cyber Kız',   skin: 0xf0c8b0, torso: 0x1c2538, inner: 0x38e8ff, pants: 0x161a24, hair: 0x28b8e6, style: 'ponytail', tall: 1.0 },
+        { id: 'classic_girl', name: '🎀 Klasik Kız', skin: 0xf2c6a0, torso: 0xbe3434, inner: 0xffffff, pants: 0x252836, hair: 0x4e2b18, style: 'long',    tall: 1.0 }
+      ]
+    };
+
+    function findAvatarDef(avatarId) {
+      for (const g of ['boy', 'girl']) {
+        const found = AVATARS[g].find(a => a.id === avatarId);
+        if (found) return found;
+      }
+      return AVATARS.boy[0];
+    }
+
+    function createBaconCharacter(nameText, avatarId = 'bacon_boy') {
+      const av = findAvatarDef(avatarId);
+      const root = new THREE.Group();
+      const skinMat = new THREE.MeshStandardMaterial({ color: av.skin, roughness: 0.65 });
+      const jacketMat = new THREE.MeshStandardMaterial({ color: av.torso, roughness: 0.72 });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: av.inner, roughness: 0.7 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: av.pants, roughness: 0.8 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: av.hair, roughness: 0.78 });
+      const hairLight = new THREE.MeshStandardMaterial({ color: av.hair, roughness: 0.65 });
+
+      const bodyPivot = new THREE.Group();
+      bodyPivot.scale.set(av.tall > 1.1 ? 0.92 : 1.0, av.tall, av.tall > 1.1 ? 0.92 : 1.0);
+      root.add(bodyPivot);
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.72, 0.34), jacketMat); torso.position.y = 1.12;
+      const inner = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.68, 0.35), shirtMat); inner.position.y = 1.12;
+      bodyPivot.add(torso, inner);
+
+      const headGroup = new THREE.Group(); headGroup.position.set(0, 1.72, 0);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.46), skinMat);
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+      const eL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.03), eyeMat); eL.position.set(-0.1, 0.05, -0.235);
+      const eR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.03), eyeMat); eR.position.set(0.1, 0.05, -0.235);
+      const smile = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.03), eyeMat); smile.position.set(0, -0.09, -0.235);
+      headGroup.add(head, eL, eR, smile);
+
+      if (av.style === 'bacon' || av.style === 'spiky') {
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.16, 0.52), hairMat); cap.position.y = 0.22;
+        const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.48), hairLight); b1.position.set(-0.22, 0.14, 0.04); b1.rotation.z = 0.18;
+        const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.48), hairLight); b2.position.set(0.22, 0.14, 0.04); b2.rotation.z = -0.18;
+        const bk = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.42, 0.14), hairMat); bk.position.set(0, 0.02, 0.24);
+        headGroup.add(cap, b1, b2, bk);
+      } else if (av.style === 'emo') {
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.18, 0.52), hairMat); cap.position.y = 0.21;
+        const bang = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.08), hairMat); bang.position.set(-0.1, 0.08, -0.24); bang.rotation.z = 0.28;
+        const bk = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.44, 0.14), hairMat); bk.position.set(0, 0.0, 0.24);
+        headGroup.add(cap, bang, bk);
+      } else if (av.style === 'ponytail' || av.style === 'long') {
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.16, 0.52), hairMat); cap.position.y = 0.22;
+        const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.55, 0.34), hairLight); sideL.position.set(-0.26, -0.02, 0.04);
+        const sideR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.55, 0.34), hairLight); sideR.position.set(0.26, -0.02, 0.04);
+        const backH = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.65, 0.16), hairMat); backH.position.set(0, -0.08, 0.26);
+        headGroup.add(cap, sideL, sideR, backH);
+        if (av.style === 'ponytail') {
+          const tail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.48, 0.18), hairLight); tail.position.set(0, -0.05, 0.36); tail.rotation.x = 0.25;
+          headGroup.add(tail);
+        }
+      } else if (av.style === 'cap') {
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.5), new THREE.MeshStandardMaterial({ color: 0x1a1a1f })); cap.position.y = 0.22;
+        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.05, 0.24), new THREE.MeshStandardMaterial({ color: 0xc92a2a })); visor.position.set(0, 0.16, -0.3);
+        headGroup.add(cap, visor);
+      }
+      bodyPivot.add(headGroup);
+
+      const armLPivot = new THREE.Group(); armLPivot.position.set(-0.44, 1.44, 0);
+      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.68, 0.24), jacketMat); armL.position.y = -0.32;
+      const handL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.22), skinMat); handL.position.y = -0.68;
+      armLPivot.add(armL, handL);
+
+      const armRPivot = new THREE.Group(); armRPivot.position.set(0.44, 1.44, 0);
+      const armR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.68, 0.24), jacketMat); armR.position.y = -0.32;
+      const handR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.22), skinMat); handR.position.y = -0.68;
+      armRPivot.add(armR, handR);
+      bodyPivot.add(armLPivot, armRPivot);
+
+      const legLPivot = new THREE.Group(); legLPivot.position.set(-0.16, 0.76, 0);
+      legLPivot.add(new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.74, 0.28), pantsMat).translateY(-0.37));
+      const legRPivot = new THREE.Group(); legRPivot.position.set(0.16, 0.76, 0);
+      legRPivot.add(new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.74, 0.28), pantsMat).translateY(-0.37));
+      bodyPivot.add(legLPivot, legRPivot);
+
+      const nameSprite = makeNameSprite(nameText);
+      root.add(nameSprite);
+      return { root, bodyPivot, armLPivot, armRPivot, legLPivot, legRPivot, nameSprite, animT: 0 };
+    }
+
+    function animateBaconChar(bc, dt, moving, onGround, crouching) {
+      if (!bc) return;
+      if (crouching) {
+        bc.bodyPivot.position.y = -0.35;
+        bc.legLPivot.rotation.x = -0.75;
+        bc.legRPivot.rotation.x = 0.45;
+      } else {
+        bc.bodyPivot.position.y = 0;
+      }
+      if (!onGround) {
+        bc.armLPivot.rotation.x = -2.2;
+        bc.armRPivot.rotation.x = -2.2;
+        bc.legLPivot.rotation.x = 0.45;
+        bc.legRPivot.rotation.x = -0.35;
+      } else if (moving) {
+        bc.animT += dt * (crouching ? 7 : 11);
+        const sw = Math.sin(bc.animT) * 0.75;
+        if (!crouching) {
+          bc.legLPivot.rotation.x = sw;
+          bc.legRPivot.rotation.x = -sw;
+        }
+        bc.armLPivot.rotation.x = -sw * 0.85;
+        bc.armRPivot.rotation.x = sw * 0.85;
+      } else {
+        bc.armLPivot.rotation.x *= 0.82;
+        bc.armRPivot.rotation.x *= 0.82;
+        if (!crouching) {
+          bc.legLPivot.rotation.x *= 0.82;
+          bc.legRPivot.rotation.x *= 0.82;
+        }
+      }
+    }
+
+    // ==================== GAME STATE ====================
+    let earnedBadges = {};
+    try { earnedBadges = JSON.parse(localStorage.getItem('doors_web_badges') || '{}'); } catch (e) {}
+
+    const state = {
+      selectedFloor: 'hotel',
+      mode: 'normal',
+      adminSpeed: 1.0,
+      running: false, paused: false, cutscene: false,
+      room: 1, hp: 100, gold: 0, battery: 100, hasKey: false,
+      // Room 50
+      paperCollected: false, booksCollected: 0, libraryCode: '49278153', libraryUnlocked: false,
+      // Room 100
+      batteriesCollected: 0, breakerSolved: false,
+      // Mines 101, 150, 200
+      stonesCollected: 0,
+      genIndex: 0, genDone: [false, false, false, false, false], genCodes: ['4812', '7390', '2564', '9108', '3745'],
+      anchorPressed: false, grumbleChase150: false,
+      phase200: 1, valvesTurned: 0, valvesNeeded: 2,
+      minecartMode: false,
+      hotbar: [{ type: 'flashlight', active: true, count: 1 }, null, null, null, null, null],
+      selectedSlot: 0, speedBoostUntil: 0,
+      crouching: false, inCloset: false, activeCloset: null, savedPos: new THREE.Vector3(),
+      yaw: 0, pitch: 0, pos: new THREE.Vector3(0, 1.65, -1.5), velY: 0, onGround: true, stepTimer: 0,
+      roomGroup: null, roomLights: [], colliders: [], interactables: [],
+      roomBounds: { halfW: 3.6, length: 16 }, exitDoor: null, backDoor: null,
+      entityTimer: 0, entityActive: false, entityMesh: null, entityKind: null, entityPhase: 0,
+      grumbles: [], giggles: [], gloombats: [],
+      flickering: false, flickerEnd: 0, seekDist: 13.5,
+      figureState: { x: 0, z: -15, dirX: 1, dirZ: 1, speed: 2.2, stepTimer: 0 },
+      lastHurtTime: 0, roomsMem: {}, nextSpookyRoom: 6,
+      playerName: 'Bacon',
+      gender: 'boy',
+      avatarId: 'bacon_boy',
+      thirdPerson: false,
+      localBacon: null,
+      mp: { role: 'solo', code: '', peer: null, conns: [], bc: null, peers: {} }
+    };
+
+    function awardBadge(id) {
+      if (state.mode === 'admin' || earnedBadges[id]) return;
+      earnedBadges[id] = true;
+      try { localStorage.setItem('doors_web_badges', JSON.stringify(earnedBadges)); } catch (e) {}
+      const b = BADGE_DEFS.find(x => x.id === id);
+      if (b) showWarning(`🏆 ROZET KAZANILDI: ${b.name}!`, 'banish', 3000);
+      updateHUD();
+    }
+
+    function getRoomMem(roomNum) {
+      if (!state.roomsMem[roomNum]) {
+        const lockedByRule = state.mode !== 'rush' && roomNum > 1 && roomNum !== 101 && LOCKED_ROOMS.has(roomNum);
+        state.roomsMem[roomNum] = { unlocked: !lockedByRule, doorOpen: false, openedContainers: {}, lootTaken: {}, droppedItems: [] };
+      }
+      return state.roomsMem[roomNum];
+    }
+
+    // ==================== DOM REFS ====================
+    const elRoom = document.getElementById('hud-room');
+    const elTheme = document.getElementById('hud-theme');
+    const elMasterStar = document.getElementById('master-star');
+    const elGold = document.getElementById('gold-text');
+    const elBat = document.getElementById('bat-text');
+    const elHpFill = document.getElementById('hp-fill');
+    const elHpText = document.getElementById('hp-text');
+    const elChipKey = document.getElementById('chip-key');
+    const elChipSpeed = document.getElementById('chip-speed');
+    const elChipStones = document.getElementById('chip-stones');
+    const elChipPaper = document.getElementById('chip-paper');
+    const elChipBooks = document.getElementById('chip-books');
+    const elChipCode = document.getElementById('chip-code');
+    const elChipBatteries = document.getElementById('chip-batteries');
+    const elChipGens = document.getElementById('chip-gens');
+    const elChipValves = document.getElementById('chip-valves');
+    const elCrosshair = document.getElementById('crosshair');
+    const elPrompt = document.getElementById('interact-prompt');
+    const elWarning = document.getElementById('warning-banner');
+    const elClosetOverlay = document.getElementById('closet-overlay');
+    const elDamageFlash = document.getElementById('damage-flash');
+    const elBanishFlash = document.getElementById('banish-flash');
+    const elCutsceneBar = document.getElementById('cutscene-bar');
+    const elCutsceneText = document.getElementById('cutscene-text');
+    const elHotbar = document.getElementById('hotbar');
+
+    const modalStart = document.getElementById('start-modal');
+    const modalAdmin = document.getElementById('admin-modal');
+    const modalBadges = document.getElementById('badges-modal');
+    const modalPadlock = document.getElementById('padlock-modal');
+    const modalBreaker = document.getElementById('breaker-modal');
+    const modalHotelEnd = document.getElementById('hotel-end-modal');
+    const modalMinesEnd = document.getElementById('mines-end-modal');
+    const modalPause = document.getElementById('pause-modal');
+    const modalDeath = document.getElementById('death-modal');
+
+    const btnInteract = document.getElementById('btn-interact');
+    const btnCrouch = document.getElementById('btn-crouch');
+    const btnLight = document.getElementById('btn-light');
+    const btnAdmin = document.getElementById('btn-admin');
+
+    let warningTimeout = null;
+    function showWarning(text, type = 'danger', duration = 2800) {
+      elWarning.textContent = text;
+      elWarning.className = 'visible' + (type ? ' ' + type : '');
+      clearTimeout(warningTimeout);
+      if (duration > 0) warningTimeout = setTimeout(() => { elWarning.className = ''; }, duration);
+    }
+    function flashDamage() { elDamageFlash.classList.add('visible'); setTimeout(() => elDamageFlash.classList.remove('visible'), 220); }
+    function flashBanish() { elBanishFlash.classList.add('visible'); setTimeout(() => elBanishFlash.classList.remove('visible'), 360); }
+
+    function renderHandModel() {
+      while (handRoot.children.length > 0) handRoot.remove(handRoot.children[0]);
+      const slot = state.hotbar[state.selectedSlot];
+      if (!slot) { btnLight.classList.remove('active'); return; }
+      const model = createItemModel(slot.type);
+      const flame = model.getObjectByName('flame');
+      if (flame) flame.visible = !!slot.active;
+      handRoot.add(model);
+      btnLight.classList.toggle('active', !!slot.active);
+    }
+
+    function renderHotbar() {
+      elHotbar.innerHTML = '';
+      state.hotbar.forEach((slot, idx) => {
+        const div = document.createElement('div');
+        div.className = 'hotbar-slot' + (idx === state.selectedSlot ? ' selected' : '');
+        const num = document.createElement('span'); num.className = 'slot-num'; num.textContent = idx + 1; div.appendChild(num);
+        if (slot) {
+          const def = ITEM_DEFS[slot.type];
+          const ic = document.createElement('div'); ic.className = 'slot-icon'; ic.textContent = def.icon;
+          const nm = document.createElement('div'); nm.className = 'slot-name'; nm.textContent = def.name;
+          div.appendChild(ic); div.appendChild(nm);
+          if (slot.count && slot.count > 1) {
+            const cnt = document.createElement('span'); cnt.className = 'slot-count'; cnt.textContent = `x${slot.count}`; div.appendChild(cnt);
+          }
+        }
+        div.addEventListener('pointerdown', (e) => { e.stopPropagation(); selectSlot(idx); });
+        elHotbar.appendChild(div);
+      });
+      renderHandModel();
+    }
+
+    function selectSlot(idx) { if (idx >= 0 && idx <= 5) { state.selectedSlot = idx; renderHotbar(); } }
+    function addItemToHotbar(type, countOverride = null) {
+      const def = ITEM_DEFS[type];
+      const emptyIdx = state.hotbar.findIndex(s => s === null);
+      if (emptyIdx === -1) return false;
+      state.hotbar[emptyIdx] = {
+        type,
+        active: type === 'flashlight' || type === 'bulklight' || type === 'minerlight' || type === 'lighter' || type === 'candle',
+        count: countOverride || def.defaultCount || 1
+      };
+      renderHotbar();
+      return true;
+    }
+
+    function updateHUD() {
+      const maxR = state.room > 100 ? 200 : 100;
+      const rw = (typeof I18N !== 'undefined' && I18N[state.lang]) ? I18N[state.lang].roomWord : 'ODA';
+      elRoom.textContent = `${rw} ${String(state.room).padStart(4, '0')} / ${String(maxR).padStart(4, '0')}`;
+      elMasterStar.classList.toggle('visible', BADGE_DEFS.every(b => !!earnedBadges[b.id]));
+      btnAdmin.classList.toggle('visible', state.mode === 'admin');
+      elGold.textContent = state.gold;
+      elBat.textContent = `${Math.max(0, Math.round(state.battery))}%`;
+      elHpFill.style.width = `${Math.max(0, state.hp)}%`;
+      elHpText.textContent = Math.max(0, Math.round(state.hp));
+
+      elChipKey.classList.toggle('visible', state.hasKey);
+      elChipSpeed.classList.toggle('visible', performance.now() < state.speedBoostUntil);
+      elChipStones.classList.toggle('visible', state.room === 101 && state.mode !== 'rush');
+      elChipStones.textContent = `💎 Işık Taşı: ${state.stonesCollected}/2`;
+      elChipPaper.classList.toggle('visible', state.room === 50 && state.mode !== 'rush');
+      elChipPaper.textContent = `📄 Kağıt: ${state.paperCollected ? 1 : 0}/1`;
+      elChipBooks.classList.toggle('visible', state.room === 50 && state.mode !== 'rush');
+      elChipBooks.textContent = `📕 Kitap: ${state.booksCollected}/8`;
+      elChipCode.classList.toggle('visible', state.room === 50 && state.mode !== 'rush' && state.paperCollected && state.booksCollected >= 8);
+      elChipCode.textContent = `🔢 Şifre: ${state.libraryCode}`;
+      elChipBatteries.classList.toggle('visible', state.room === 100 && state.mode !== 'rush');
+      elChipBatteries.textContent = `🔋 Batarya: ${state.batteriesCollected}/10`;
+      elChipGens.classList.toggle('visible', state.room === 150 && state.mode !== 'rush');
+      const letters = ['A', 'B', 'C', 'D', 'E'];
+      elChipGens.textContent = state.genIndex < 5 ? `⚡ Sıradaki Jen: ${letters[state.genIndex]}` : '⚡ Butona Bas!';
+      elChipValves.classList.toggle('visible', state.room === 200 && state.mode !== 'rush');
+      elChipValves.textContent = `🔧 Faz ${state.phase200}/3 • Vana: ${state.valvesTurned}/${state.valvesNeeded}`;
+    }
+
+    // ==================== MONSTER MESHES ====================
+    function createRushMesh() {
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(new THREE.SphereGeometry(1.15, 16, 16), new THREE.MeshBasicMaterial({ color: 0x09090d })));
+      const em = new THREE.MeshBasicMaterial({ color: 0xeaf6ff });
+      const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), em); e1.position.set(-0.38, 0.22, 1.0);
+      const e2 = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), em); e2.position.set(0.38, 0.22, 1.0);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.42, 0.2), new THREE.MeshBasicMaterial({ color: 0xd8e8ff })); m.position.set(0, -0.32, 1.02);
+      g.add(e1, e2, m, new THREE.PointLight(0x88bbff, 2.2, 10)); return g;
+    }
+    function createAmbushMesh() {
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(new THREE.SphereGeometry(1.2, 16, 16), new THREE.MeshBasicMaterial({ color: 0x163d22 })));
+      const em = new THREE.MeshBasicMaterial({ color: 0xa6ffbe });
+      const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 10), em); e1.position.set(-0.4, 0.25, 1.02);
+      const e2 = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 10), em); e2.position.set(0.4, 0.25, 1.02);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.2), new THREE.MeshBasicMaterial({ color: 0x051208 })); m.position.set(0, -0.35, 1.04);
+      g.add(e1, e2, m, new THREE.PointLight(0x4dff88, 2.5, 12)); return g;
+    }
+    function createSeekMesh() {
+      const g = new THREE.Group();
+      const bm = new THREE.MeshStandardMaterial({ color: 0x050507, roughness: 0.35 });
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.1, 0.38), bm); torso.position.y = 1.35;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 12), bm); head.position.y = 2.15;
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), new THREE.MeshBasicMaterial({ color: 0xffffff })); eye.position.set(0, 2.16, 0.27);
+      const lL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.85, 0.26), bm); lL.position.set(-0.2, 0.45, 0);
+      const lR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.85, 0.26), bm); lR.position.set(0.2, 0.45, 0);
+      const light = new THREE.PointLight(0xff2222, 1.8, 9); light.position.set(0, 1.8, 0.5);
+      g.add(torso, head, eye, lL, lR, light); return g;
+    }
+    function createFigureMesh() {
+      const g = new THREE.Group();
+      const fm = new THREE.MeshStandardMaterial({ color: 0x7d2323, roughness: 0.7 });
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.45, 0.5), fm); torso.position.y = 1.6;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 12), fm); head.position.y = 2.6;
+      const mouth = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.25, 12), new THREE.MeshBasicMaterial({ color: 0x190303 }));
+      mouth.rotation.x = Math.PI / 2; mouth.position.set(0, 2.58, 0.33);
+      const lL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.0, 0.34), fm); lL.position.set(-0.25, 0.5, 0);
+      const lR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.0, 0.34), fm); lR.position.set(0.25, 0.5, 0);
+      const light = new THREE.PointLight(0xff4422, 1.6, 10); light.position.set(0, 2.2, 0.6);
+      g.add(torso, head, mouth, lL, lR, light); return g;
+    }
+    function createGrumbleMesh(scale = 1.0) {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color: 0xd9d2c5, roughness: 0.65 });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(1.1 * scale, 16, 16), mat); body.position.y = 1.5 * scale;
+      const smile = new THREE.Mesh(new THREE.BoxGeometry(0.95 * scale, 0.35 * scale, 0.25), new THREE.MeshBasicMaterial({ color: 0x1a0808 }));
+      smile.position.set(0, 1.3 * scale, 1.02 * scale);
+      const em = new THREE.MeshBasicMaterial({ color: 0x111111 });
+      const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.14 * scale, 8, 8), em); e1.position.set(-0.35 * scale, 1.75 * scale, 0.98 * scale);
+      const e2 = new THREE.Mesh(new THREE.SphereGeometry(0.14 * scale, 8, 8), em); e2.position.set(0.35 * scale, 1.75 * scale, 0.98 * scale);
+      g.add(body, smile, e1, e2, new THREE.PointLight(0xff7755, 1.4, 8));
+      return g;
+    }
+
+    // ==================== ROOM PROPS ====================
+    function addCollider(minX, maxX, minZ, maxZ, minY = 0, maxY = 6, type = 'solid') {
+      state.colliders.push({ minX, maxX, minZ, maxZ, minY, maxY, type });
+    }
+
+    function addCloset(parent, x, z, rotY) {
+      const g = new THREE.Group();
+      const wood = new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.8 });
+      const dark = new THREE.MeshStandardMaterial({ color: 0x22150d, roughness: 0.9 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.5, 0.95), wood); body.position.y = 1.25;
+      const sL = new THREE.Mesh(new THREE.BoxGeometry(0.58, 2.15, 0.08), dark); sL.position.set(-0.32, 1.22, 0.48);
+      const sR = new THREE.Mesh(new THREE.BoxGeometry(0.58, 2.15, 0.08), dark); sR.position.set(0.32, 1.22, 0.48);
+      g.add(body, sL, sR); g.position.set(x, 0, z); g.rotation.y = rotY; parent.add(g);
+      addCollider(x - 0.72, x + 0.72, z - 0.72, z + 0.72);
+      state.interactables.push({ mesh: g, pos: new THREE.Vector3(x, 1.2, z), radius: 2.5, type: 'closet', label: 'Dolaba Saklan (E)' });
+    }
+
+    function spawnLootMesh(parent, lootType, x, y, z, id, mem, containerRef = null) {
+      if (mem.lootTaken[id]) return null;
+      let mesh, label = '';
+      if (lootType === 'gold') { mesh = createGoldCoinMesh(); label = 'Altın Para Al (E)'; }
+      else { mesh = createItemModel(lootType); mesh.scale.set(1.6, 1.6, 1.6); label = `${ITEM_DEFS[lootType].name} Al (E)`; }
+      mesh.position.set(x, y, z); parent.add(mesh);
+      const inter = {
+        mesh, pos: new THREE.Vector3(x, y, z), radius: 2.3,
+        type: lootType === 'gold' ? 'gold' : 'item', itemType: lootType, lootId: id, label,
+        requiresOpen: containerRef ? () => containerRef.isOpen : null
+      };
+      state.interactables.push(inter);
+      return inter;
+    }
+
+    function addDrawerUnit(parent, roomNum, unitIdx, x, z, rotY, theme, mem) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.0, 0.75), new THREE.MeshStandardMaterial({ color: theme.trim, roughness: 0.75 })); body.position.y = 0.5; g.add(body);
+      const drawerMesh = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.34, 0.72), new THREE.MeshStandardMaterial({ color: 0x523724, roughness: 0.7 }));
+      const cid = `drw_${unitIdx}`; const isOpen = !!mem.openedContainers[cid];
+      drawerMesh.position.set(0, 0.65, isOpen ? 0.35 : 0.05);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), new THREE.MeshStandardMaterial({ color: 0xd4af6e, metalness: 0.8 })); knob.position.set(0, 0, 0.38); drawerMesh.add(knob); g.add(drawerMesh);
+      g.position.set(x, 0, z); g.rotation.y = rotY; parent.add(g);
+      addCollider(x - 0.7, x + 0.7, z - 0.55, z + 0.55);
+
+      const drwObj = { mesh: drawerMesh, pos: new THREE.Vector3(x, 0.7, z), radius: 2.3, type: 'drawer', cid, isOpen, lootInter: null, label: isOpen ? 'Çekmeceyi Kapat (E)' : 'Çekmeceyi Aç (E)' };
+      state.interactables.push(drwObj);
+
+      if (state.mode !== 'rush') {
+        const seed = (roomNum * 17 + unitIdx * 31) % 100;
+        let lootType = null;
+        if (seed < 38) lootType = 'gold';
+        else if (seed < 49) lootType = 'bandagepack';
+        else if (seed < 60) lootType = 'batterypack';
+        else if (seed < 69) lootType = 'ayran';
+        else if (seed < 77) lootType = 'vitamin';
+        else if (seed < 84) lootType = 'lockpick';
+        else if (seed < 90) lootType = 'glowstick';
+        else if (seed < 94) lootType = 'crescent';
+        if (lootType && !mem.lootTaken[cid]) {
+          const lx = x + Math.sin(rotY) * 0.35, lz = z + Math.cos(rotY) * 0.35;
+          const li = spawnLootMesh(parent, lootType, lx, 0.85, lz, cid, mem, drwObj);
+          if (li) { li.mesh.visible = isOpen; drwObj.lootInter = li; }
+        }
+      }
+    }
+
+    function addSafe(parent, roomNum, safeIdx, x, z, locked, mem) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.1, 0.9), new THREE.MeshStandardMaterial({ color: locked ? 0x3b4454 : 0x4c525c, metalness: 0.85, roughness: 0.3 })); body.position.y = 0.55;
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.94, 0.08), new THREE.MeshStandardMaterial({ color: locked ? 0x262d38 : 0x383e47, metalness: 0.85 })); door.position.set(0, 0.55, 0.45);
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.06, 12), new THREE.MeshStandardMaterial({ color: locked ? 0xffcf5c : 0xd0d4dc, metalness: 0.9 }));
+      wheel.rotation.x = Math.PI / 2; wheel.position.set(0.15, 0, 0.06); door.add(wheel); g.add(body, door); g.position.set(x, 0, z); parent.add(g);
+      addCollider(x - 0.55, x + 0.55, z - 0.5, z + 0.5);
+
+      const cid = `safe_${safeIdx}`; const isOpen = !!mem.openedContainers[cid];
+      if (isOpen) { door.rotation.y = -Math.PI * 0.65; door.position.set(-0.42, 0.55, 0.82); }
+      const safeObj = { mesh: door, pos: new THREE.Vector3(x, 0.6, z), radius: 2.4, type: 'safe', cid, locked: locked && !isOpen, isOpen, lootInter: null, label: isOpen ? 'Kasa Açık' : (locked ? 'Kilitli Kasa (Maymuncuk)' : 'Kasayı Aç (E)') };
+      state.interactables.push(safeObj);
+
+      if (state.mode !== 'rush' && !mem.lootTaken[cid]) {
+        const lootType = locked ? ((roomNum % 3 === 0) ? 'crescent' : 'gold') : ((roomNum % 2 === 0) ? 'bandagepack' : 'batterypack');
+        const li = spawnLootMesh(parent, lootType, x, 0.6, z + 0.45, cid, mem, safeObj);
+        if (li) { li.mesh.visible = isOpen; safeObj.lootInter = li; }
+      }
+    }
+
+    function addDecorProp(parent, kind, x, z, theme) {
+      const wm = new THREE.MeshStandardMaterial({ color: theme.trim, roughness: 0.75 });
+      if (kind === 'table') {
+        const top = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.9), wm); top.position.set(x, 0.85, z);
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.82, 0.7), wm); leg.position.set(x, 0.41, z);
+        parent.add(top, leg); addCollider(x - 0.75, x + 0.75, z - 0.45, z + 0.45);
+      } else if (kind === 'shelf') {
+        const sh = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3.2, 0.65), wm); sh.position.set(x, 1.6, z);
+        parent.add(sh); addCollider(x - 0.9, x + 0.9, z - 0.35, z + 0.35);
+      } else if (kind === 'vase') {
+        const ped = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.72, 0.65), wm); ped.position.set(x, 0.36, z);
+        const ceramic = new THREE.MeshStandardMaterial({ color: 0xc8a468, metalness: 0.35, roughness: 0.3 });
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.22, 12), ceramic); base.position.set(x, 0.83, z);
+        const belly = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), ceramic); belly.position.set(x, 1.06, z);
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.2, 12), ceramic); neck.position.set(x, 1.32, z);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.025, 8, 12), ceramic); rim.rotation.x = Math.PI / 2; rim.position.set(x, 1.42, z);
+        parent.add(ped, base, belly, neck, rim);
+        addCollider(x - 0.35, x + 0.35, z - 0.35, z + 0.35);
+      } else if (kind === 'plant') {
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.55, 8), new THREE.MeshStandardMaterial({ color: 0x7c462b })); pot.position.set(x, 0.28, z);
+        const lf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5, 0), new THREE.MeshStandardMaterial({ color: 0x265c2e })); lf.position.set(x, 0.9, z);
+        parent.add(pot, lf); addCollider(x - 0.38, x + 0.38, z - 0.38, z + 0.38);
+      } else if (kind === 'pillar') {
+        const pil = new THREE.Mesh(new THREE.BoxGeometry(0.85, 5.2, 0.85), wm); pil.position.set(x, 2.6, z);
+        parent.add(pil); addCollider(x - 0.45, x + 0.45, z - 0.45, z + 0.45);
+      }
+    }
+
+    function addRatTrader(parent, x, z) {
+      const rat = new THREE.Group();
+      const fur = new THREE.MeshStandardMaterial({ color: 0x7a7068, roughness: 0.85 });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 10), fur); body.position.y = 0.22;
+      const ear1 = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), fur); ear1.position.set(-0.14, 0.42, 0.12);
+      const ear2 = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), fur); ear2.position.set(0.14, 0.42, 0.12);
+      const l = new THREE.PointLight(0xffe082, 1.1, 4); l.position.set(0, 0.7, 0);
+      rat.add(body, ear1, ear2, l); rat.position.set(x, 0, z); parent.add(rat);
+      state.interactables.push({ mesh: rat, pos: new THREE.Vector3(x, 0.3, z), radius: 2.3, type: 'rat', label: 'Fare (Louie) ile Takas Yap (E)' });
+    }
+
+    function buildShopRoom(g, length, isMines) {
+      const counter = new THREE.Mesh(new THREE.BoxGeometry(8.6, 1.05, 1.3), new THREE.MeshStandardMaterial({ color: 0x42291a, roughness: 0.75 }));
+      counter.position.set(0, 0.52, -length * 0.52); g.add(counter);
+      addCollider(-4.3, 4.3, -length * 0.52 - 0.65, -length * 0.52 + 0.65);
+
+      const keeper = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.65, 12, 12), new THREE.MeshBasicMaterial({ color: 0x0b0a0e })); body.position.y = 1.45;
+      const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })); e1.position.set(-0.18, 1.55, 0.58);
+      const e2 = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })); e2.position.set(0.18, 1.55, 0.58);
+      keeper.add(body, e1, e2); keeper.position.set(0, 0, -length * 0.52 - 1.1); g.add(keeper);
+
+      const items = isMines ? [
+        { type: 'bulklight', price: 350, x: -3.6 },
+        { type: 'minerlight', price: 250, x: -2.7 },
+        { type: 'glowstick', price: 50, x: -1.8 },
+        { type: 'bandagepack', price: 100, x: -0.9 },
+        { type: 'batterypack', price: 100, x: 0.0 },
+        { type: 'candle', price: 200, x: 0.9 },
+        { type: 'ayran', price: 100, x: 1.8 },
+        { type: 'lockpick', price: 100, x: 2.7 },
+        { type: 'crescent', price: 500, x: 3.6 }
+      ] : [
+        { type: 'candle', price: 200, x: -2.5 },
+        { type: 'ayran', price: 100, x: -1.5 },
+        { type: 'vitamin', price: 100, x: -0.5 },
+        { type: 'lockpick', price: 100, x: 0.5 },
+        { type: 'lighter', price: 100, x: 1.5 },
+        { type: 'crescent', price: 500, x: 2.5 }
+      ];
+
+      items.forEach((si) => {
+        const model = createItemModel(si.type); model.scale.set(1.65, 1.65, 1.65); model.position.set(si.x, 1.24, -length * 0.52 + 0.15); g.add(model);
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.38), new THREE.MeshBasicMaterial({ map: makePriceSignTexture(ITEM_DEFS[si.type].name, si.price) }));
+        sign.position.set(si.x, 0.72, -length * 0.52 + 0.67); g.add(sign);
+        state.interactables.push({
+          mesh: model, pos: new THREE.Vector3(si.x, 1.15, -length * 0.52 + 0.65),
+          radius: 2.0, type: 'shopItem', itemType: si.type, price: si.price,
+          label: `${ITEM_DEFS[si.type].name} Satın Al (${si.price} Altın)`
+        });
+      });
+      showWarning(isMines ? 'ODA 154: MADEN DÜKKÂNI! Büyük Fener, Maden Feneri ve daha fazlası!' : 'ODA 51: DÜKKÂN! Altınlarınla eşya satın al.', 'info', 4200);
+    }
+
+    // ==================== BUILD ROOM ====================
+    function buildRoom(roomNum, spawnAtEnd = false) {
+      if (state.roomGroup) scene.remove(state.roomGroup);
+      if (state.entityMesh) { scene.remove(state.entityMesh); state.entityMesh = null; }
+      state.grumbles.forEach(gr => scene.remove(gr.mesh));
+      state.grumbles = []; state.giggles = []; state.gloombats = [];
+
+      const isMines = roomNum > 100;
+      const mem = getRoomMem(roomNum);
+      const g = new THREE.Group();
+      state.roomGroup = g; state.roomLights = []; state.colliders = []; state.interactables = [];
+      state.hasKey = false; state.minecartMode = false;
+      state.paperCollected = false; state.booksCollected = 0; state.libraryUnlocked = false;
+      state.batteriesCollected = 0; state.breakerSolved = false;
+      state.stonesCollected = 0;
+      state.genIndex = 0; state.genDone = [false, false, false, false, false]; state.anchorPressed = false; state.grumbleChase150 = false;
+      state.phase200 = 1; state.valvesTurned = 0; state.valvesNeeded = 2;
+      state.inCloset = false; state.activeCloset = null; elClosetOverlay.classList.remove('visible');
+      state.entityActive = false; state.entityTimer = 0; state.entityPhase = 0; state.entityKind = null; state.flickering = false;
+
+      const seekMode = isSeekRoom(roomNum);
+      const figureMode = isFigureRoom(roomNum);
+      const grumbleNest = roomNum === 150 && state.mode !== 'rush';
+      const dam200 = roomNum === 200 && state.mode !== 'rush';
+      const shopMode = (roomNum === 51 || roomNum === 154) && state.mode !== 'rush';
+      const locked = !mem.unlocked && !seekMode && !figureMode && !shopMode && !grumbleNest && !dam200;
+
+      const tArr = isMines ? MINES_THEMES : HOTEL_THEMES;
+      const theme = tArr[(roomNum * 3 + (roomNum % 5)) % tArr.length];
+      let themeLabel = state.mode === 'rush' ? `${theme.name} (Rush Mod)` : theme.name;
+      if (roomNum === 51) themeLabel = 'Jeff\'in Dükkanı';
+      else if (roomNum === 154) themeLabel = 'Maden Dükkanı (154)';
+      else if (roomNum === 50 && figureMode) themeLabel = 'Büyük Kütüphane (Figure)';
+      else if (roomNum === 100 && figureMode) themeLabel = 'Elektrik Tesisi (Final)';
+      else if (grumbleNest) themeLabel = 'Grumble Yuvası (Dev Harita!)';
+      else if (dam200) themeLabel = 'Baraj Finali (Oda 200)';
+      else if (seekMode) themeLabel = (roomNum >= 147 && roomNum <= 149) ? 'Seek Maden Arabası!' : 'Seek Kovalamacası!';
+      elTheme.textContent = themeLabel;
+
+      let halfW = shopMode ? 5.6 : (roomNum % 4 === 0 ? 4.6 : 3.5);
+      let length = seekMode ? 20 : 14 + (roomNum % 5) * 2;
+      let height = 4.2;
+      if (figureMode) { halfW = 9.8; length = 34; height = 6.2; }
+      if (grumbleNest) { halfW = 28; length = 64; height = 6.5; }
+      if (dam200) { halfW = 48; length = 110; height = 9.0; }
+      state.roomBounds = { halfW, length };
+
+      const wallTex = makePatternTexture(seekMode ? '#3b0f14' : `#${theme.wall.toString(16).padStart(6, '0')}`, seekMode ? '#29090d' : `#${theme.trim.toString(16).padStart(6, '0')}`, isMines ? 'stone' : 'stripes');
+      wallTex.repeat.set(6, 1);
+      const floorTex = makePatternTexture(seekMode ? '#1c0b0e' : `#${theme.floor.toString(16).padStart(6, '0')}`, '#17110d', 'wood');
+      floorTex.repeat.set(6, 8);
+
+      const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.85 });
+      const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.85 });
+      const ceilMat = new THREE.MeshStandardMaterial({ color: seekMode ? 0x140709 : theme.ceil, roughness: 0.95 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: theme.trim, roughness: 0.72 });
+
+      if (!dam200) {
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2, length), floorMat);
+        floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, -length / 2); g.add(floor);
+      } else {
+        // Room 200: Giant Seek Sludge Lake below + Starting Platform!
+        const sludge = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2, length), new THREE.MeshBasicMaterial({ color: 0x050507 }));
+        sludge.rotation.x = -Math.PI / 2; sludge.position.set(0, -1.6, -length / 2); g.add(sludge);
+        const startPlat = new THREE.Mesh(new THREE.BoxGeometry(10, 0.6, 10), trimMat);
+        startPlat.position.set(0, -0.3, -5); g.add(startPlat);
+      }
+
+      const ceil = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2, length), ceilMat);
+      ceil.rotation.x = Math.PI / 2; ceil.position.set(0, height, -length / 2); g.add(ceil);
+
+      const wL = new THREE.Mesh(new THREE.BoxGeometry(0.4, height, length), wallMat); wL.position.set(-halfW - 0.2, height / 2, -length / 2);
+      const wR = new THREE.Mesh(new THREE.BoxGeometry(0.4, height, length), wallMat); wR.position.set(halfW + 0.2, height / 2, -length / 2);
+      const wB = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 + 0.8, height, 0.4), wallMat); wB.position.set(0, height / 2, 0.2);
+      const wF = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 + 0.8, height, 0.4), wallMat); wF.position.set(0, height / 2, -length - 0.2);
+      g.add(wL, wR, wB, wF);
+
+      const lightColor = seekMode ? 0xff3b3b : theme.light;
+      const numLights = (grumbleNest || dam200) ? 6 : (figureMode ? 5 : 2);
+      for (let i = 0; i < numLights; i++) {
+        const lz = -((i + 0.5) / numLights) * length;
+        const pl = new THREE.PointLight(lightColor, seekMode ? 1.2 : 1.15, (grumbleNest || dam200) ? 45 : 22);
+        pl.position.set(0, height - 0.65, lz); g.add(pl); state.roomLights.push(pl);
+      }
+
+      // EXIT DOOR
+      const doorY = (roomNum === 100 && figureMode) ? 2.4 : 0;
+      const doorGroup = new THREE.Group();
+      const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.2, 0.26), trimMat); doorFrame.position.set(0, 1.6, 0);
+      const doorPivot = new THREE.Group(); doorPivot.position.set(-0.88, 0, 0.04);
+      const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(1.76, 2.9, 0.16), new THREE.MeshStandardMaterial({ color: dam200 ? 0x3b4859 : (isMines ? 0x454a52 : 0x4f311c), roughness: 0.7 }));
+      doorPanel.position.set(0.88, 1.45, 0);
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.46), new THREE.MeshBasicMaterial({ map: makeDoorNumberTexture(String(roomNum).padStart(4, '0'), locked) }));
+      plate.position.set(0.88, 2.15, 0.11);
+      doorPivot.add(doorPanel, plate); doorGroup.add(doorFrame, doorPivot);
+      doorGroup.position.set(0, doorY, -length + 0.14); g.add(doorGroup);
+
+      // Extra-tall bright blue Guiding Light in Seek chases!
+      if (seekMode) {
+        const guidePillar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 8.5, 10), new THREE.MeshBasicMaterial({ color: 0x38d0ff, transparent: true, opacity: 0.65 }));
+        guidePillar.position.set(0, 4.2, -length + 1.0); g.add(guidePillar);
+        const guideL = new THREE.PointLight(0x38d0ff, 3.2, 18); guideL.position.set(0, 3.5, -length + 1.2); g.add(guideL);
+      }
+
+      const exitObj = {
+        mesh: doorGroup, pivot: doorPivot,
+        pos: new THREE.Vector3(0, doorY + 1.5, -length + 0.25),
+        radius: 2.7, type: 'door', locked, opening: false, openAngle: 0,
+        label: dam200 ? 'Kale Kapısını Aç (E)' : (locked ? 'Kilitli Kapı (Anahtar / Maymuncuk)' : 'Kapı (Otomatik Açılır)')
+      };
+      state.interactables.push(exitObj); state.exitDoor = exitObj;
+
+      // BACK DOOR
+      if (roomNum > 1 && roomNum !== 101 && !seekMode && !figureMode && !grumbleNest && !dam200) {
+        const bGroup = new THREE.Group();
+        const bFrame = new THREE.Mesh(new THREE.BoxGeometry(2.0, 3.0, 0.24), trimMat); bFrame.position.set(0, 1.5, 0);
+        const bPanel = new THREE.Mesh(new THREE.BoxGeometry(1.65, 2.8, 0.15), new THREE.MeshStandardMaterial({ color: 0x3b2416 })); bPanel.position.set(0, 1.42, -0.04);
+        bGroup.add(bFrame, bPanel); bGroup.position.set(0, 0, -0.1); g.add(bGroup);
+        state.interactables.push({ mesh: bGroup, pos: new THREE.Vector3(0, 1.5, -0.2), radius: 2.2, type: 'backDoor', label: `Önceki Odaya Dön (${roomNum - 1})` });
+      }
+
+      // CLOSETS (in normal, rush, ambush, figure, grumble rooms)
+      if (!dam200) {
+        if (figureMode || grumbleNest) {
+          addCloset(g, -halfW + 0.8, -8, Math.PI / 2);
+          addCloset(g, halfW - 0.8, -18, -Math.PI / 2);
+          addCloset(g, -halfW + 0.8, -28, Math.PI / 2);
+        } else {
+          const cs = roomNum % 2 === 0 ? -1 : 1;
+          addCloset(g, cs * (halfW - 0.55), -length * 0.42, -cs * Math.PI / 2);
+          if (length >= 16) addCloset(g, -cs * (halfW - 0.55), -length * 0.72, cs * Math.PI / 2);
+        }
+      }
+
+      // ==================== SPECIAL ROOM CONTENT ====================
+      if (shopMode) {
+        buildShopRoom(g, length, isMines);
+      } else if (roomNum === 101 && state.mode !== 'rush') {
+        // Mines Room 1: 2 Light Stones!
+        [[-2.2, -6], [2.2, -10]].forEach(([sx, sz], i) => {
+          const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), new THREE.MeshStandardMaterial({ color: 0x70ecff, emissive: 0x2299dd, emissiveIntensity: 0.8 }));
+          st.position.set(sx, 0.9, sz); g.add(st);
+          state.interactables.push({ mesh: st, pos: new THREE.Vector3(sx, 0.9, sz), radius: 2.3, type: 'lightstone', label: `Işık Taşı Al (${i + 1}/2)` });
+        });
+        showWarning('ODA 101 (THE MINES): Kapıyı açmak için 2 tane Işık Taşı bul!', 'info', 4000);
+      } else if (roomNum === 104 && state.mode !== 'rush') {
+        // Gloombats!
+        for (let i = 0; i < 4; i++) {
+          const bat = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), new THREE.MeshStandardMaterial({ color: 0x1a1426, emissive: 0x551133 }));
+          bat.position.set((i % 2 === 0 ? -1.4 : 1.4), 2.5, -4 - i * 2.8);
+          g.add(bat); state.gloombats.push(bat);
+        }
+        showWarning('ODA 104: GLOOMBATLER! Işığını (F) kapat yoksa saldırırlar!', 'danger', 3800);
+      } else if (roomNum === 107 && state.mode !== 'rush') {
+        // Giggle on ceiling!
+        const gig = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 12), new THREE.MeshStandardMaterial({ color: 0xebe6dc, emissive: 0x332c22 }));
+        gig.position.set(0, 3.6, -length * 0.52); g.add(gig);
+        state.giggles.push({ mesh: gig, stunnedUntil: 0 });
+        Sound.giggleLaugh();
+        showWarning('ODA 107: TAVANDA GIGGLE! Işık tutarak onu sersemlet!', 'danger', 3800);
+      } else if (seekMode) {
+        if (roomNum >= 147 && roomNum <= 149) {
+          state.minecartMode = true;
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, length), new THREE.MeshStandardMaterial({ color: 0x555b66, metalness: 0.7 }));
+          rail.position.set(0, 0.04, -length / 2); g.add(rail);
+          // Minecart obstacles to steer around
+          const side = (roomNum % 2 === 0 ? -1.5 : 1.5);
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.5, 0.9), trimMat); bar.position.set(side, 0.75, -length * 0.55); g.add(bar);
+          addCollider(side - 1.2, side + 1.2, -length * 0.55 - 0.45, -length * 0.55 + 0.45);
+          if (roomNum === 147) playCutscene('147. ODA: MADEN ARABASINA ATLADIN!', 2000);
+        } else if (roomNum >= 178 && roomNum <= 185) {
+          // Pipes to jump over, Doors to bash 3x, Pipes to crawl through with fake path + blue light
+          const obsZ = -length * 0.42;
+          const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, halfW * 1.8, 12), new THREE.MeshStandardMaterial({ color: 0x4b5563, metalness: 0.7 }));
+          pipe.rotation.z = Math.PI / 2; pipe.position.set(0, 0.38, obsZ); g.add(pipe);
+          addCollider(-halfW, halfW, obsZ - 0.4, obsZ + 0.4, 0, 0.76, 'low');
+
+          // Breakable wooden barricade door (hit 3 times!)
+          const brk = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.8, 0.25), new THREE.MeshStandardMaterial({ color: 0x6b4423 }));
+          brk.position.set(0, 1.4, -length * 0.72); g.add(brk);
+          const brkCol = { minX: -1.3, maxX: 1.3, minZ: -length * 0.72 - 0.2, maxZ: -length * 0.72 + 0.2, minY: 0, maxY: 4, type: 'solid' };
+          state.colliders.push(brkCol);
+          state.interactables.push({ mesh: brk, pos: new THREE.Vector3(0, 1.4, -length * 0.72), radius: 2.6, type: 'breakableDoor', hitsLeft: 3, colRef: brkCol, label: 'Kapıyı Kır (3 Vuruş - E)' });
+
+          // Fake pipe indicator
+          const fakePipe = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 3.0, 12), new THREE.MeshStandardMaterial({ color: 0x2c333d }));
+          fakePipe.rotation.x = Math.PI / 2; fakePipe.position.set(-2.2, 1.1, -length * 0.85); g.add(fakePipe);
+        } else {
+          // 142-146: Gaps to jump & left/right paths + tall blue guiding light!
+          const gapZ = -length * 0.5;
+          const pit = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 1.9, 1.6), new THREE.MeshBasicMaterial({ color: 0x020203 }));
+          pit.rotation.x = -Math.PI / 2; pit.position.set(0, 0.03, gapZ); g.add(pit);
+          addCollider(-halfW, halfW, gapZ - 0.65, gapZ + 0.65, 0, 0.5, 'low'); // jump over gap!
+        }
+      } else if (roomNum === 50 && figureMode) {
+        [[-5.2, -8], [5.2, -8], [-5.2, -16], [5.2, -16], [-5.2, -24], [5.2, -24]].forEach(([px, pz]) => addDecorProp(g, 'shelf', px, pz, theme));
+        addDecorProp(g, 'table', 0, -5, theme);
+        const pm = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.04, 0.55), new THREE.MeshStandardMaterial({ color: 0xf5ecd0, emissive: 0x554422 }));
+        pm.position.set(0, 0.94, -5); g.add(pm);
+        state.interactables.push({ mesh: pm, pos: new THREE.Vector3(0, 0.94, -5), radius: 2.3, type: 'paper', label: 'Şifre Kağıdını Al (E)' });
+        [[-7.2, -8], [7.2, -8], [-7.2, -14], [7.2, -14], [-7.2, -20], [7.2, -20], [-7.2, -26], [7.2, -26]].forEach(([bx, bz], idx) => {
+          const bm = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.2, 0.32), new THREE.MeshStandardMaterial({ color: 0xff5252, emissive: 0xaa1111, emissiveIntensity: 0.6 }));
+          bm.position.set(bx, 1.0, bz); g.add(bm);
+          const ped = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85), trimMat); ped.position.set(bx, 0.42, bz); g.add(ped);
+          state.interactables.push({ mesh: bm, pos: new THREE.Vector3(bx, 1.0, bz), radius: 2.3, type: 'book', label: `Kitap Al (${idx + 1}/8)` });
+        });
+        state.entityMesh = createFigureMesh(); state.entityKind = 'figure';
+        state.figureState = { x: 0, z: -18, dirX: 1, dirZ: 1, speed: 2.3, stepTimer: 0 };
+        state.entityMesh.position.set(0, 0, -18); scene.add(state.entityMesh); state.entityActive = true;
+        showWarning('ODA 50 BÜYÜK KÜTÜPHANE! 1 Kağıt + 8 Kitap bul!', 'danger', 4500);
+      } else if (roomNum === 100 && figureMode) {
+        [[-5.5, -8], [5.5, -8], [-5.5, -16], [5.5, -16], [-5.5, -24], [5.5, -24]].forEach(([px, pz]) => addDecorProp(g, 'pillar', px, pz, theme));
+        const bal = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.3, 6.0), trimMat); bal.position.set(0, 2.25, -length + 3.0); g.add(bal);
+        const rmp = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.25, 7.2), trimMat); rmp.position.set(0, 1.15, -length + 9.2); rmp.rotation.x = 0.32; g.add(rmp);
+        const brkBox = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.6, 0.5), new THREE.MeshStandardMaterial({ color: 0x2a3542, metalness: 0.7 })); brkBox.position.set(-halfW + 0.4, 1.1, -18); g.add(brkBox);
+        state.interactables.push({ mesh: brkBox, pos: new THREE.Vector3(-halfW + 0.4, 1.1, -18), radius: 2.5, type: 'breaker', label: 'Şalter Panosu (Mini-Game)' });
+        [[-7.5, -6], [7.5, -6], [-7.5, -11], [7.5, -11], [-7.5, -16], [7.5, -16], [-7.5, -21], [7.5, -21], [-7.5, -26], [7.5, -26]].forEach(([bx, bz], idx) => {
+          const bat = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.42, 10), new THREE.MeshStandardMaterial({ color: 0x3dff8b, emissive: 0x10aa44, emissiveIntensity: 0.7 }));
+          bat.position.set(bx, 1.0, bz); g.add(bat);
+          const ped = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.85, 0.75), trimMat); ped.position.set(bx, 0.42, bz); g.add(ped);
+          state.interactables.push({ mesh: bat, pos: new THREE.Vector3(bx, 1.0, bz), radius: 2.3, type: 'battery', label: `Batarya Al (${idx + 1}/10)` });
+        });
+        state.entityMesh = createFigureMesh(); state.entityKind = 'figure';
+        state.figureState = { x: 0, z: -15, dirX: 1, dirZ: 1, speed: 2.15, stepTimer: 0 };
+        state.entityMesh.position.set(0, 0, -15); scene.add(state.entityMesh); state.entityActive = true;
+        showWarning('ODA 100 FİNAL! 10 Batarya, Şalter Mini-Game ve Üst Kat Asansör!', 'danger', 5000);
+      } else if (grumbleNest) {
+        // ODA 150: HUGE GRUMBLE NEST (A, B, C, D, E) + Anchor Button + Bridge + Louie Rat!
+        addRatTrader(g, 4.5, -5.0);
+        const genSpots = [
+          { id: 0, name: 'A', x: -16, z: -14 },
+          { id: 1, name: 'B', x:  16, z: -22 },
+          { id: 2, name: 'C', x: -18, z: -34 },
+          { id: 3, name: 'D', x:  18, z: -44 },
+          { id: 4, name: 'E', x:   0, z: -52 }
+        ];
+        genSpots.forEach((gs) => {
+          const gm = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.8, 1.4), new THREE.MeshStandardMaterial({ color: 0x454f5e, metalness: 0.6 }));
+          gm.position.set(gs.x, 0.9, gs.z); g.add(gm);
+          addCollider(gs.x - 0.95, gs.x + 0.95, gs.z - 0.75, gs.z + 0.75);
+          // Tall glowing beacon showing generator location!
+          const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 6.0, 8), new THREE.MeshBasicMaterial({ color: 0xffd84d, transparent: true, opacity: 0.55 }));
+          beacon.position.set(gs.x, 3.2, gs.z); g.add(beacon);
+          state.interactables.push({ mesh: gm, beacon, pos: new THREE.Vector3(gs.x, 1.0, gs.z), radius: 2.8, type: 'generator', genId: gs.id, genName: gs.name, label: `Jeneratör ${gs.name} (Kod: ${state.genCodes[gs.id]})` });
+        });
+        // Anchor Button near exit
+        const anc = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.3, 0.9), new THREE.MeshStandardMaterial({ color: 0xaa2222, emissive: 0x550000 }));
+        anc.position.set(0, 0.65, -58); g.add(anc);
+        state.interactables.push({ mesh: anc, pos: new THREE.Vector3(0, 0.7, -58), radius: 2.6, type: 'anchorBtn', label: 'Ana Butona Bas (Köprüyü Aç)' });
+
+        // Spawn 3 patrolling Grumbles (retreat from light!)
+        [[-12, -20], [12, -36], [0, -46]].forEach(([gx, gz]) => {
+          const gm = createGrumbleMesh(1.25); gm.position.set(gx, 0, gz); scene.add(gm);
+          state.grumbles.push({ mesh: gm, x: gx, z: gz, dirX: 1, dirZ: 1, speed: 3.1 });
+        });
+        playCutscene('ODA 150: RAYDAN DÜŞTÜN! GRUMBLE YUVASI (A-B-C-D-E Jeneratörleri)', 2800);
+      } else if (dam200) {
+        // ODA 200: 5x HUGE DAM ARENA! 3 Phases of Valve Turning (2, 4, 6 valves across pipes/planks!)
+        const valveCoords = [
+          // Phase 1 (2 valves)
+          { ph: 1, x: -12, z: -22 }, { ph: 1, x: 12, z: -32 },
+          // Phase 2 (4 valves)
+          { ph: 2, x: -18, z: -48 }, { ph: 2, x: 18, z: -56 }, { ph: 2, x: -16, z: -66 }, { ph: 2, x: 16, z: -74 },
+          // Phase 3 (6 valves)
+          { ph: 3, x: -22, z: -84 }, { ph: 3, x: 22, z: -88 }, { ph: 3, x: -18, z: -94 }, { ph: 3, x: 18, z: -96 }, { ph: 3, x: -10, z: -100 }, { ph: 3, x: 10, z: -100 }
+        ];
+        // Build safe walkways/pipes connecting platforms over Seek sludge!
+        const walk = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.4, length - 8), trimMat);
+        walk.position.set(0, -0.2, -length / 2); g.add(walk);
+        valveCoords.forEach((vc, idx) => {
+          const bridge = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(vc.x) + 4, 0.35, 2.4), new THREE.MeshStandardMaterial({ color: 0x5c4028 }));
+          bridge.position.set(vc.x / 2, -0.18, vc.z); g.add(bridge);
+          const val = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.09, 8, 16), new THREE.MeshStandardMaterial({ color: 0xff4545, emissive: 0x661111 }));
+          val.position.set(vc.x, 1.1, vc.z); g.add(val);
+          state.interactables.push({ mesh: val, pos: new THREE.Vector3(vc.x, 1.1, vc.z), radius: 2.8, type: 'valve', phase: vc.ph, label: `Vanayı Çevir (Faz ${vc.ph})` });
+        });
+        showWarning('ODA 200 BARAJ FİNALİ! 3 Fazda vanaları çevir (2 -> 4 -> 6) ve Kale Kapısına ulaş!', 'danger', 5000);
+      } else {
+        const side = roomNum % 2 === 0 ? 1 : -1;
+        addDrawerUnit(g, roomNum, 1, -side * (halfW - 0.55), -length * 0.28, side * Math.PI / 2, theme, mem);
+        addDrawerUnit(g, roomNum, 2, side * (halfW - 0.55), -length * 0.65, -side * Math.PI / 2, theme, mem);
+        if (state.mode !== 'rush' && roomNum % 3 === 0) addSafe(g, roomNum, 1, -side * (halfW - 0.62), -length * 0.56, roomNum % 6 === 0, mem);
+        if (state.mode !== 'rush' && RAT_ROOMS.has(roomNum)) addRatTrader(g, side * (halfW - 1.2), -length * 0.36);
+        addDecorProp(g, 'table', side * (halfW - 1.05), -length * 0.48, theme);
+        addDecorProp(g, 'vase', -side * (halfW - 0.65), -length * 0.82, theme);
+        addDecorProp(g, 'vase', side * (halfW - 0.65), -length * 0.18, theme);
+
+        if (locked && !mem.lootTaken['roomKey']) {
+          const kx = side * (halfW - 1.05), kz = -length * 0.48;
+          const kg = new THREE.Group();
+          const gold = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xaa7700, emissiveIntensity: 0.6, metalness: 0.85 });
+          kg.add(new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.03, 8, 16), gold));
+          const sh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.04), gold); sh.position.x = 0.18; kg.add(sh);
+          kg.position.set(kx, 0.98, kz); g.add(kg);
+          state.interactables.push({ mesh: kg, pos: new THREE.Vector3(kx, 0.98, kz), radius: 2.3, type: 'key', lootId: 'roomKey', label: 'Anahtarı Al (E)' });
+        }
+      }
+
+      // Dropped items
+      mem.droppedItems.forEach((di, idx) => {
+        const dm = createItemModel(di.type); dm.scale.set(1.5, 1.5, 1.5); dm.position.set(di.x, 0.25, di.z); g.add(dm);
+        state.interactables.push({ mesh: dm, pos: new THREE.Vector3(di.x, 0.25, di.z), radius: 2.1, type: 'droppedItem', itemType: di.type, dropIndex: idx, label: `${ITEM_DEFS[di.type].name} Al (E)` });
+      });
+
+      if (isRushRoom(roomNum) && !mem.doorOpen) triggerRushSpawn();
+      else if (isAmbushRoom(roomNum) && !mem.doorOpen) triggerAmbushSpawn();
+      else if (seekMode) triggerSeekSpawn(roomNum === 35 || roomNum === 75 || roomNum === 142 || roomNum === 178);
+
+      if (spawnAtEnd) { state.pos.set(0, 1.65, -length + 2.6); state.yaw = Math.PI; }
+      else { state.pos.set(0, 1.65, -1.65); state.yaw = 0; }
+      state.velY = 0; state.onGround = true; state.pitch = 0;
+      if (roomNum >= state.nextSpookyRoom && !seekMode && !figureMode) {
+        state.nextSpookyRoom = roomNum + 6 + Math.floor(Math.random() * 2);
+        setTimeout(() => { if (state.running && !state.paused) Sound.spookyAmbient(); }, 1200 + Math.random() * 1500);
+      }
+      scene.add(g); updateHUD();
+    }
+
+    function playCutscene(text, durMs) {
+      state.cutscene = true;
+      elCutsceneText.textContent = text;
+      elCutsceneBar.classList.add('visible');
+      setTimeout(() => { state.cutscene = false; elCutsceneBar.classList.remove('visible'); }, durMs);
+    }
+
+    function triggerRushSpawn() {
+      state.flickering = true; state.flickerEnd = performance.now() + 1450;
+      Sound.flicker(); Sound.rushWarn();
+      showWarning('IŞIKLAR TİTREDİ! RUSH GELİYOR — DOLABA SAKLAN!', 'danger', 3400);
+      state.entityTimer = 3.7; state.entityPhase = 1; state.entityKind = 'rush';
+    }
+    function triggerAmbushSpawn() {
+      state.flickering = true; state.flickerEnd = performance.now() + 1600;
+      Sound.flicker();
+      showWarning('YEŞİL STATİK! AMBUSH GELİYOR — DOLABA SAKLAN!', 'ambush', 3600);
+      state.entityTimer = 3.8; state.entityPhase = 1; state.entityKind = 'ambush';
+    }
+    function triggerSeekSpawn(intro) {
+      if (intro) { Sound.seekRoar(); playCutscene('SEEK UYANDI! KOŞMAYA HAZIRLAN!', 1700); state.seekDist = 14.0; }
+      else { state.seekDist = Math.max(10.0, state.seekDist); }
+      if (state.entityMesh) scene.remove(state.entityMesh);
+      state.entityMesh = createSeekMesh(); state.entityKind = 'seek';
+      state.entityMesh.position.set(0, 0, state.seekDist);
+      scene.add(state.entityMesh); state.entityActive = true;
+    }
+
+    // ==================== INPUT ====================
+    const input = { joyX: 0, joyY: 0, keys: {} };
+    const joyZone = document.getElementById('joystick-zone'), joyKnob = document.getElementById('joystick-knob');
+    let joyPointerId = null;
+    function updateJoystick(cx, cy) {
+      const r = joyZone.getBoundingClientRect(), maxR = r.width * 0.38;
+      let dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
+      const d = Math.hypot(dx, dy); if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`; input.joyX = dx / maxR; input.joyY = dy / maxR;
+    }
+    function resetJoystick() { joyPointerId = null; joyKnob.style.transform = 'translate(0px,0px)'; input.joyX = 0; input.joyY = 0; }
+    joyZone.addEventListener('pointerdown', (e) => { e.stopPropagation(); Sound.init(); joyPointerId = e.pointerId; joyZone.setPointerCapture(e.pointerId); updateJoystick(e.clientX, e.clientY); });
+    joyZone.addEventListener('pointermove', (e) => { if (e.pointerId === joyPointerId) updateJoystick(e.clientX, e.clientY); });
+    joyZone.addEventListener('pointerup', (e) => { if (e.pointerId === joyPointerId) resetJoystick(); });
+    joyZone.addEventListener('pointercancel', resetJoystick);
+
+    let lookPointerId = null, lastLookX = 0, lastLookY = 0;
+    canvas.addEventListener('pointerdown', (e) => { Sound.init(); if (!state.running || state.paused) return; lookPointerId = e.pointerId; lastLookX = e.clientX; lastLookY = e.clientY; });
+    window.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== lookPointerId || !state.running || state.paused) return;
+      state.yaw -= (e.clientX - lastLookX) * 0.0052;
+      state.pitch = Math.max(-1.15, Math.min(1.15, state.pitch - (e.clientY - lastLookY) * 0.0045));
+      lastLookX = e.clientX; lastLookY = e.clientY;
+    });
+    window.addEventListener('pointerup', (e) => { if (e.pointerId === lookPointerId) lookPointerId = null; });
+
+    function doJump() { Sound.init(); if (state.running && !state.paused && !state.inCloset && state.onGround) { state.velY = 6.3; state.onGround = false; if (state.crouching) toggleCrouch(false); } }
+    function toggleCrouch(f = null) { Sound.init(); if (state.running && !state.paused && !state.inCloset) { state.crouching = f !== null ? f : !state.crouching; btnCrouch.classList.toggle('active', state.crouching); } }
+
+    function useHeldItem() {
+      Sound.init(); if (!state.running || state.paused) return;
+      const slot = state.hotbar[state.selectedSlot]; if (!slot) return;
+      const def = ITEM_DEFS[slot.type];
+      if (def.toggleable) {
+        slot.active = !slot.active;
+        if (def.usesBattery) Sound.switchClick(); else Sound.lighterFlick();
+        renderHandModel();
+      } else if (slot.type === 'glowstick') {
+        const gm = createItemModel('glowstick');
+        const gx = state.pos.x - Math.sin(state.yaw) * 1.4, gz = state.pos.z - Math.cos(state.yaw) * 1.4;
+        gm.position.set(gx, 0.15, gz); gm.add(new THREE.PointLight(0x3dff9e, 2.0, 12));
+        state.roomGroup.add(gm); Sound.drop();
+        slot.count--; if (slot.count <= 0) state.hotbar[state.selectedSlot] = null;
+        renderHotbar();
+      } else if (slot.type === 'ayran') {
+        state.hp = Math.min(100, state.hp + 40); Sound.drink();
+        showWarning('Ayran içtin! +40 Can!', 'info', 1800);
+        state.hotbar[state.selectedSlot] = null; renderHotbar(); updateHUD();
+      } else if (slot.type === 'bandagepack') {
+        state.hp = Math.min(100, state.hp + 20); Sound.pickup();
+        showWarning('Yara Bandı kullanıldı! +20 Can.', 'info', 1600);
+        slot.count--; if (slot.count <= 0) state.hotbar[state.selectedSlot] = null;
+        renderHotbar(); updateHUD();
+      } else if (slot.type === 'batterypack') {
+        state.battery = Math.min(100, state.battery + 35); Sound.pickup();
+        showWarning('Pil takıldı! +35% Şarj.', 'info', 1600);
+        slot.count--; if (slot.count <= 0) state.hotbar[state.selectedSlot] = null;
+        renderHotbar(); updateHUD();
+      } else if (slot.type === 'vitamin') {
+        state.hp = Math.min(100, state.hp + 15); state.speedBoostUntil = performance.now() + 8000; Sound.pickup();
+        showWarning('Vitamin! 8sn Hız + 15 Can!', 'info', 2000);
+        state.hotbar[state.selectedSlot] = null; renderHotbar(); updateHUD();
+      } else if (slot.type === 'crescent') {
+        if (!banishActiveEntity()) showWarning('Hilal İşareti hazır!', 'info', 1800);
+      }
+    }
+
+    function dropHeldItem() {
+      Sound.init(); if (!state.running || state.paused || state.inCloset) return;
+      const slot = state.hotbar[state.selectedSlot]; if (!slot) return;
+      const mem = getRoomMem(state.room);
+      const dx = state.pos.x - Math.sin(state.yaw) * 0.9, dz = state.pos.z - Math.cos(state.yaw) * 0.9;
+      mem.droppedItems.push({ type: slot.type, x: dx, z: dz });
+      const dm = createItemModel(slot.type); dm.scale.set(1.5, 1.5, 1.5); dm.position.set(dx, 0.25, dz); state.roomGroup.add(dm);
+      state.interactables.push({ mesh: dm, pos: new THREE.Vector3(dx, 0.25, dz), radius: 2.1, type: 'droppedItem', itemType: slot.type, dropIndex: mem.droppedItems.length - 1, label: `${ITEM_DEFS[slot.type].name} Al (E)` });
+      state.hotbar[state.selectedSlot] = null; Sound.drop(); renderHotbar();
+    }
+
+    function banishActiveEntity() {
+      const slot = state.hotbar[state.selectedSlot];
+      if (!slot || slot.type !== 'crescent') return false;
+      if (!state.entityMesh && state.entityPhase === 0) return false;
+      const kind = state.entityKind;
+      state.hotbar[state.selectedSlot] = null; renderHotbar();
+      Sound.banish(); flashBanish();
+      if (state.entityMesh) { scene.remove(state.entityMesh); state.entityMesh = null; }
+      state.entityActive = false; state.entityPhase = 0; state.entityKind = null;
+      showWarning('HİLAL İŞARETİ CANAVARI YOK ETTİ!', 'banish', 3000);
+      if (kind === 'rush') awardBadge('ban_rush');
+      else if (kind === 'ambush') awardBadge('ban_ambush');
+      else if (kind === 'seek') awardBadge('ban_seek');
+      else if (kind === 'figure') awardBadge('ban_figure');
+      return true;
+    }
+
+    function getNearestInteractable() {
+      let best = null, bestDist = Infinity;
+      for (const item of state.interactables) {
+        if (item.collected) continue;
+        if (item.mesh && !item.mesh.visible) continue;
+        if (item.requiresOpen && !item.requiresOpen()) continue;
+        if (item.type === 'valve' && item.phase !== state.phase200) continue;
+        const d = Math.hypot(state.pos.x - item.pos.x, state.pos.z - item.pos.z);
+        if (d <= item.radius && d < bestDist) { bestDist = d; best = item; }
+      }
+      return best;
+    }
+
+    function advanceToNextRoom() {
+      if ((state.room === 45 || state.room === 85 || state.room === 149 || state.room === 185) && state.mode !== 'rush') awardBadge('surv_seek');
+      if (state.room === 50 && state.mode !== 'rush') awardBadge('surv_figure');
+      if (state.room === 150 && state.mode !== 'rush') awardBadge('surv_grumble');
+      Sound.doorOpen();
+
+      if (state.room === 100) {
+        // Hotel Room 100 Ending: Elevator Fall Animation -> Continue to Mines!
+        state.running = false;
+        Sound.hurt();
+        playCutscene('FIGURE ASANSÖR HALATLARINI KOPARDI! DÜŞÜYORSUN...', 2400);
+        setTimeout(() => { modalHotelEnd.classList.remove('hidden'); }, 2400);
+        return;
+      }
+      if (state.room >= 200) {
+        // Mines Room 200 Ending: Grumble vs Seek Sludge Cutscene!
+        state.running = false;
+        Sound.win();
+        playCutscene('KALE KAPISI AÇILDI! Grumble saldırdı ama Seek onu siyah sıvısıyla kapladı!', 3200);
+        setTimeout(() => { modalMinesEnd.classList.remove('hidden'); }, 3200);
+        return;
+      }
+      state.room++; saveProgress(); broadcastMP({ t: 'room', room: state.room }); buildRoom(state.room, false);
+    }
+
+    function doInteract() {
+      Sound.init(); if (!state.running || state.paused) return;
+      if (state.inCloset) { state.inCloset = false; state.pos.copy(state.savedPos); elClosetOverlay.classList.remove('visible'); Sound.closet(); return; }
+      const target = getNearestInteractable(); if (!target) return;
+      const mem = getRoomMem(state.room);
+
+      if (target.type === 'closet') {
+        state.savedPos.copy(state.pos); state.inCloset = true; state.activeCloset = target;
+        state.pos.set(target.pos.x, 1.55, target.pos.z); elClosetOverlay.classList.add('visible'); Sound.closet();
+      } else if (target.type === 'drawer') {
+        target.isOpen = !target.isOpen; mem.openedContainers[target.cid] = target.isOpen;
+        target.mesh.position.z = target.isOpen ? 0.35 : 0.05;
+        target.label = target.isOpen ? 'Çekmeceyi Kapat (E)' : 'Çekmeceyi Aç (E)';
+        if (target.lootInter) target.lootInter.mesh.visible = target.isOpen;
+        Sound.drawer();
+      } else if (target.type === 'safe') {
+        if (target.isOpen) return;
+        if (target.locked) {
+          const held = state.hotbar[state.selectedSlot];
+          if (held && held.type === 'lockpick') { state.hotbar[state.selectedSlot] = null; renderHotbar(); target.locked = false; Sound.unlock(); }
+          else { Sound.locked(); showWarning('Kilitli Kasa! Maymuncuk seçili olmalı.', 'info', 2200); return; }
+        }
+        target.isOpen = true; mem.openedContainers[target.cid] = true;
+        target.mesh.rotation.y = -Math.PI * 0.65; target.mesh.position.set(-0.42, 0.55, 0.82); target.label = 'Kasa Açık';
+        if (target.lootInter) target.lootInter.mesh.visible = true; Sound.safeOpen();
+      } else if (target.type === 'gold') {
+        target.collected = true; target.mesh.visible = false; mem.lootTaken[target.lootId] = true;
+        const amt = 25 + (state.room % 3) * 15; state.gold += amt; Sound.coin(); showWarning(`+${amt} Altın!`, 'info', 1500); updateHUD();
+      } else if (target.type === 'item' || target.type === 'droppedItem') {
+        if (!addItemToHotbar(target.itemType)) { showWarning('6 Slot dolu!', 'info', 1800); return; }
+        target.collected = true; target.mesh.visible = false;
+        if (target.lootId) mem.lootTaken[target.lootId] = true;
+        if (target.type === 'droppedItem') mem.droppedItems.splice(target.dropIndex, 1);
+        Sound.pickup(); showWarning(`${ITEM_DEFS[target.itemType].name} alındı!`, 'info', 1500);
+      } else if (target.type === 'shopItem') {
+        if (state.gold < target.price) { Sound.locked(); showWarning(`Yetersiz Altın! (${target.price})`, 'info', 1800); return; }
+        if (!addItemToHotbar(target.itemType)) { showWarning('6 Slot dolu!', 'info', 1800); return; }
+        state.gold -= target.price; Sound.buy(); showWarning(`${ITEM_DEFS[target.itemType].name} satın alındı!`, 'info', 1600); updateHUD();
+      } else if (target.type === 'rat') {
+        const held = state.hotbar[state.selectedSlot];
+        const pool = ['bandagepack', 'batterypack', 'vitamin', 'ayran', 'glowstick', 'lockpick'];
+        const reward = pool[Math.floor(Math.random() * pool.length)];
+        if (held) { state.hotbar[state.selectedSlot] = null; renderHotbar(); addItemToHotbar(reward); Sound.buy(); showWarning(`Fare (Louie) ile takas: ${ITEM_DEFS[reward].name} aldın!`, 'info', 2200); }
+        else if (state.gold >= 50) { state.gold -= 50; addItemToHotbar(reward); Sound.buy(); showWarning(`50 Altına ${ITEM_DEFS[reward].name} aldın!`, 'info', 2200); updateHUD(); }
+        else showWarning('Takas için elinde eşya tut veya 50 Altın getir!', 'info', 2000);
+      } else if (target.type === 'key') {
+        target.collected = true; target.mesh.visible = false; mem.lootTaken[target.lootId] = true;
+        state.hasKey = true; Sound.pickup(); showWarning('Anahtar alındı!', 'info', 1800); updateHUD();
+      } else if (target.type === 'lightstone') {
+        target.collected = true; target.mesh.visible = false; state.stonesCollected++; Sound.pickup(); updateHUD();
+        if (state.stonesCollected >= 2) showWarning('2 Işık Taşı tamam! Maden kapısı açılabilir!', 'info', 2500);
+      } else if (target.type === 'paper') {
+        target.collected = true; target.mesh.visible = false; state.paperCollected = true; Sound.pickup(); updateHUD();
+      } else if (target.type === 'book') {
+        target.collected = true; target.mesh.visible = false; state.booksCollected++; Sound.pickup(); updateHUD();
+      } else if (target.type === 'battery') {
+        target.collected = true; target.mesh.visible = false; state.batteriesCollected++; Sound.pickup(); updateHUD();
+      } else if (target.type === 'breaker') {
+        if (state.batteriesCollected < 10) { Sound.locked(); showWarning(`Önce 10 Batarya topla! (${state.batteriesCollected}/10)`, 'info', 2200); return; }
+        if (!state.breakerSolved) openBreakerMinigame();
+      } else if (target.type === 'generator') {
+        if (target.genId !== state.genIndex) { Sound.locked(); showWarning(`Sıradaki jeneratör: ${['A','B','C','D','E'][state.genIndex]}!`, 'info', 2000); return; }
+        openPadlockModal('generator', target);
+      } else if (target.type === 'anchorBtn') {
+        if (state.genIndex < 5) { Sound.locked(); showWarning('Önce 5 Jeneratörü (A-E) tamamla!', 'info', 2200); return; }
+        state.anchorPressed = true; state.grumbleChase150 = true; Sound.grumbleRoar();
+        showWarning('KÖPRÜ AÇILDI! GRUMBLE KOVALIYOR — ÇIKIŞ KAPISINA KOŞ!', 'danger', 4500);
+      } else if (target.type === 'valve') {
+        target.collected = true; target.mesh.rotation.z += Math.PI; target.mesh.material.color.setHex(0x4dff88);
+        state.valvesTurned++; Sound.unlock();
+        if (state.valvesTurned >= state.valvesNeeded) {
+          if (state.phase200 === 1) { state.phase200 = 2; state.valvesTurned = 0; state.valvesNeeded = 4; showWarning('FAZ 2: Şimdi 4 Vana çevir!', 'info', 3000); }
+          else if (state.phase200 === 2) { state.phase200 = 3; state.valvesTurned = 0; state.valvesNeeded = 6; showWarning('FAZ 3: Son 6 Vana kaldı!', 'info', 3000); }
+          else { state.phase200 = 4; showWarning('TÜM VANALAR AÇILDI! Kale Kapısına git!', 'banish', 4000); }
+        }
+        updateHUD();
+      } else if (target.type === 'breakableDoor') {
+        target.hitsLeft--; Sound.doorBash();
+        if (target.hitsLeft <= 0) {
+          target.collected = true; target.mesh.visible = false;
+          target.colRef.minX = 9999; target.colRef.maxX = 9999;
+          showWarning('Kapı kırıldı! Koş!', 'info', 1500);
+        } else target.label = `Kapıyı Kır (${target.hitsLeft} Vuruş Kaldı)`;
+      } else if (target.type === 'backDoor') {
+        if (state.room > 1 && state.room !== 101) { Sound.doorOpen(); state.room--; buildRoom(state.room, true); }
+      } else if (target.type === 'door') {
+        tryUnlockAndOpenDoor(target);
+      }
+    }
+
+    function tryUnlockAndOpenDoor(doorObj) {
+      const mem = getRoomMem(state.room);
+      if (state.room === 101 && state.mode !== 'rush' && state.stonesCollected < 2) {
+        Sound.locked(); showWarning(`2 Işık Taşı gerekli! (${state.stonesCollected}/2)`, 'info', 2000); return;
+      }
+      if (state.room === 50 && state.mode !== 'rush' && !state.libraryUnlocked) {
+        if (!state.paperCollected || state.booksCollected < 8) { Sound.locked(); showWarning(`1 Kağıt ve 8 Kitap bul (${state.booksCollected}/8).`, 'info', 2200); return; }
+        openPadlockModal('library'); return;
+      }
+      if (state.room === 100 && state.mode !== 'rush' && !state.breakerSolved) {
+        Sound.locked(); showWarning('10 Batarya ve Şalter Mini-Game gerekli!', 'info', 2200); return;
+      }
+      if (state.room === 150 && state.mode !== 'rush' && !state.anchorPressed) {
+        Sound.locked(); showWarning('5 Jeneratörü yap ve Ana Butona bas!', 'info', 2200); return;
+      }
+      if (state.room === 200 && state.mode !== 'rush' && state.phase200 < 4) {
+        Sound.locked(); showWarning('3 Fazdaki tüm vanaları çevirmelisin!', 'info', 2200); return;
+      }
+      if (doorObj.locked) {
+        const held = state.hotbar[state.selectedSlot];
+        if (state.hasKey) { doorObj.locked = false; mem.unlocked = true; Sound.unlock(); }
+        else if (held && held.type === 'lockpick') {
+          state.hotbar[state.selectedSlot] = null; renderHotbar();
+          doorObj.locked = false; mem.unlocked = true; Sound.unlock();
+        } else { Sound.locked(); showWarning('Bu kapı kilitli! Odadaki anahtarı bul.', 'info', 2000); return; }
+      }
+      if (!doorObj.opening) { doorObj.opening = true; mem.doorOpen = true; Sound.doorOpen(); }
+    }
+
+    // ==================== MODALS & CONTROLS ====================
+    let activePadlockMode = 'library', activeGenTarget = null, expectedCode = '';
+    function openPadlockModal(mode, genTarget = null) {
+      state.paused = true; activePadlockMode = mode; activeGenTarget = genTarget;
+      expectedCode = mode === 'library' ? state.libraryCode : state.genCodes[genTarget.genId];
+      document.getElementById('padlock-title').textContent = mode === 'library' ? 'KÜTÜPHANE ŞİFRESİ (8 HANE)' : `JENERATÖR ${genTarget.genName} KODU`;
+      document.getElementById('padlock-hint').textContent = `Gerekli Kod: ${expectedCode}`;
+      document.getElementById('padlock-input').value = '';
+      modalPadlock.classList.remove('hidden');
+    }
+    document.getElementById('btn-padlock-auto').addEventListener('click', () => { document.getElementById('padlock-input').value = expectedCode; });
+    document.getElementById('btn-padlock-submit').addEventListener('click', () => {
+      if (document.getElementById('padlock-input').value.trim() === expectedCode) {
+        modalPadlock.classList.add('hidden'); state.paused = false; Sound.unlock();
+        if (activePadlockMode === 'library') { state.libraryUnlocked = true; state.exitDoor.opening = true; Sound.doorOpen(); }
+        else if (activeGenTarget) {
+          activeGenTarget.collected = true; if (activeGenTarget.beacon) activeGenTarget.beacon.visible = false;
+          state.genDone[activeGenTarget.genId] = true; state.genIndex++;
+          updateHUD(); showWarning(`Jeneratör ${activeGenTarget.genName} çalıştı!`, 'info', 2000);
+        }
+      } else { Sound.locked(); showWarning('Yanlış kod!', 'danger', 1600); }
+    });
+    document.getElementById('btn-padlock-close').addEventListener('click', () => { modalPadlock.classList.add('hidden'); state.paused = false; });
+
+    function openBreakerMinigame() {
+      state.paused = true; const row = document.getElementById('breaker-row'); row.innerHTML = '';
+      const st = [false, false, false, false, false];
+      st.forEach((_, idx) => {
+        const b = document.createElement('button'); b.className = 'breaker-sw'; b.textContent = idx + 1;
+        b.addEventListener('click', () => {
+          st[idx] = !st[idx]; b.classList.toggle('on', st[idx]); Sound.switchClick();
+          if (st.every(Boolean)) {
+            state.breakerSolved = true; modalBreaker.classList.add('hidden'); state.paused = false; Sound.unlock();
+            if (state.entityMesh) { state.figureState.speed = 2.1; state.figureState.x = 0; state.figureState.z = -6; }
+            showWarning('ŞALTER AÇILDI! Üst kattaki asansöre koş!', 'danger', 4200);
+          }
+        });
+        row.appendChild(b);
+      });
+      modalBreaker.classList.remove('hidden');
+    }
+    document.getElementById('btn-breaker-close').addEventListener('click', () => { modalBreaker.classList.add('hidden'); state.paused = false; });
+
+    function openBadgesModal() {
+      const list = document.getElementById('badge-list'); list.innerHTML = '';
+      BADGE_DEFS.forEach((b) => {
+        const d = document.createElement('div'); d.className = 'badge-item' + (earnedBadges[b.id] ? ' earned' : '');
+        d.innerHTML = `<b>${earnedBadges[b.id] ? '⭐' : '🔒'} ${b.name}</b>${b.desc}`; list.appendChild(d);
+      });
+      modalBadges.classList.remove('hidden');
+    }
+
+    document.querySelectorAll('.floor-tab:not(.locked)').forEach((t) => {
+      t.addEventListener('click', () => {
+        document.querySelectorAll('.floor-tab').forEach(x => x.classList.remove('selected'));
+        t.classList.add('selected'); state.selectedFloor = t.dataset.floor;
+      });
+    });
+    document.querySelectorAll('.mode-card').forEach((c) => {
+      c.addEventListener('click', () => {
+        document.querySelectorAll('.mode-card').forEach(x => x.classList.remove('selected'));
+        c.classList.add('selected'); state.mode = c.dataset.mode;
+      });
+    });
+
+    btnAdmin.addEventListener('click', () => { if (state.mode === 'admin') { state.paused = true; modalAdmin.classList.remove('hidden'); } });
+    document.getElementById('btn-close-admin').addEventListener('click', () => { modalAdmin.classList.add('hidden'); state.paused = false; });
+    document.getElementById('admin-speed').addEventListener('input', (e) => { state.adminSpeed = parseFloat(e.target.value); document.getElementById('admin-spd-val').textContent = state.adminSpeed.toFixed(1) + 'x'; });
+    document.getElementById('btn-admin-tp').addEventListener('click', () => {
+      const r = Math.max(1, Math.min(200, parseInt(document.getElementById('admin-room-input').value || '1', 10)));
+      modalAdmin.classList.add('hidden'); state.paused = false; state.room = r; buildRoom(r, false);
+    });
+    document.getElementById('btn-admin-hotel').addEventListener('click', () => { modalAdmin.classList.add('hidden'); state.paused = false; state.room = 1; buildRoom(1, false); });
+    document.getElementById('btn-admin-mines').addEventListener('click', () => { modalAdmin.classList.add('hidden'); state.paused = false; state.room = 101; buildRoom(101, false); });
+    document.querySelectorAll('[data-spawn-item]').forEach((b) => b.addEventListener('click', () => { addItemToHotbar(b.dataset.spawnItem); Sound.pickup(); }));
+    document.getElementById('btn-admin-gold').addEventListener('click', () => { state.gold += 500; Sound.coin(); updateHUD(); });
+    document.getElementById('btn-admin-heal').addEventListener('click', () => { state.hp = 100; state.battery = 100; Sound.drink(); updateHUD(); });
+    document.querySelectorAll('[data-spawn-mob]').forEach((b) => b.addEventListener('click', () => {
+      const m = b.dataset.spawnMob; modalAdmin.classList.add('hidden'); state.paused = false;
+      if (m === 'rush') triggerRushSpawn();
+      else if (m === 'ambush') triggerAmbushSpawn();
+      else if (m === 'seek') triggerSeekSpawn(true);
+      else if (m === 'grumble') {
+        const gm = createGrumbleMesh(1.2); gm.position.set(0, 0, -10); scene.add(gm);
+        state.grumbles.push({ mesh: gm, x: 0, z: -10, dirX: 1, dirZ: 1, speed: 3.0 });
+      }
+    }));
+
+    document.getElementById('btn-jump').addEventListener('pointerdown', (e) => { e.stopPropagation(); doJump(); });
+    btnCrouch.addEventListener('pointerdown', (e) => { e.stopPropagation(); toggleCrouch(); });
+    btnInteract.addEventListener('pointerdown', (e) => { e.stopPropagation(); doInteract(); });
+    btnLight.addEventListener('pointerdown', (e) => { e.stopPropagation(); useHeldItem(); });
+    document.getElementById('btn-drop').addEventListener('pointerdown', (e) => { e.stopPropagation(); dropHeldItem(); });
+
+    window.addEventListener('keydown', (e) => {
+      if (chatFocused) return;
+      input.keys[e.code] = true;
+      if (e.code === 'Space') { e.preventDefault(); doJump(); }
+      if (e.code === 'KeyC' || e.code === 'ShiftLeft') toggleCrouch();
+      if (e.code === 'KeyE') doInteract();
+      if (e.code === 'KeyF') useHeldItem();
+      if (e.code === 'KeyG') dropHeldItem();
+      if (e.code >= 'Digit1' && e.code <= 'Digit6') selectSlot(parseInt(e.code.slice(5), 10) - 1);
+      if (e.code === 'Escape' && state.running) togglePause();
+    });
+    window.addEventListener('keyup', (e) => { input.keys[e.code] = false; });
+
+    function startGame(fromRoom = null, keepInventory = false) {
+      Sound.init();
+      const startR = fromRoom || (state.selectedFloor === 'mines' ? 101 : 1);
+      if (!keepInventory && (startR === 1 || startR === 101)) {
+        state.gold = 0; state.battery = 100; state.roomsMem = {};
+        state.hotbar = [{ type: 'flashlight', active: true, count: 1 }, null, null, null, null, null];
+        state.selectedSlot = 0; state.hp = 100;
+      }
+      state.room = startR; state.crouching = false; btnCrouch.classList.remove('active');
+      modalStart.classList.add('hidden'); modalPause.classList.add('hidden'); modalDeath.classList.add('hidden');
+      modalHotelEnd.classList.add('hidden'); modalMinesEnd.classList.add('hidden');
+      state.paused = false; state.running = true;
+      if (state.mp.role === 'host') broadcastMP({ t: 'start', room: state.room });
+      renderHotbar(); buildRoom(state.room, false);
+    }
+
+    function returnToLobby() {
+      state.running = false; state.paused = false;
+      modalPause.classList.add('hidden'); modalDeath.classList.add('hidden');
+      modalHotelEnd.classList.add('hidden'); modalMinesEnd.classList.add('hidden');
+      modalStart.classList.remove('hidden');
+    }
+    function togglePause() {
+      if (!state.running) return;
+      state.paused = !state.paused;
+      document.getElementById('pause-info').textContent = `Oda ${String(state.room).padStart(4, '0')}`;
+      modalPause.classList.toggle('hidden', !state.paused);
+    }
+    function triggerDeath(reason) {
+      if (banishActiveEntity()) return;
+      state.running = false; Sound.hurt(); flashDamage();
+      document.getElementById('death-reason').textContent = reason; modalDeath.classList.remove('hidden');
+    }
+    function applyDamage(amount, reason) {
+      const now = performance.now();
+      if (now - state.lastHurtTime < 1000) return;
+      if (banishActiveEntity()) return;
+      state.lastHurtTime = now; state.hp = Math.max(0, state.hp - amount);
+      Sound.hurt(); flashDamage(); updateHUD();
+      if (state.hp <= 0) triggerDeath(reason);
+    }
+
+    document.getElementById('btn-start').addEventListener('click', () => startGame(null, false));
+    document.getElementById('btn-go-mines').addEventListener('click', () => startGame(101, true));
+    document.getElementById('btn-hotel-lobby').addEventListener('click', returnToLobby);
+    document.getElementById('btn-mines-lobby').addEventListener('click', returnToLobby);
+    document.getElementById('btn-lobby-badges').addEventListener('click', openBadgesModal);
+    document.getElementById('btn-badges').addEventListener('click', openBadgesModal);
+    document.getElementById('btn-close-badges').addEventListener('click', () => modalBadges.classList.add('hidden'));
+    document.getElementById('btn-menu').addEventListener('click', togglePause);
+    document.getElementById('btn-resume').addEventListener('click', togglePause);
+    document.getElementById('btn-restart-pause').addEventListener('click', returnToLobby);
+    document.getElementById('btn-retry-room').addEventListener('click', () => { state.hp = 100; startGame(state.room, true); });
+    document.getElementById('btn-restart-death').addEventListener('click', returnToLobby);
+    document.getElementById('btn-mute').addEventListener('click', (e) => { Sound.muted = !Sound.muted; e.currentTarget.textContent = Sound.muted ? '🔇' : '🔊'; });
+
+    function checkCollision(nx, nz, playerH) {
+      const r = 0.34, { halfW, length } = state.roomBounds;
+      if (nx - r < -halfW || nx + r > halfW) return true;
+      if (nz + r > -0.25 || nz - r < -length + 0.25) return true;
+      for (const c of state.colliders) {
+        if (nx + r > c.minX && nx - r < c.maxX && nz + r > c.minZ && nz - r < c.maxZ) {
+          if (c.type === 'low' && state.pos.y > c.maxY + 0.85) continue;
+          if (c.type === 'high' && playerH < c.minY + 0.1) continue;
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function getFloorHeightAt(x, z) {
+      if (state.room === 100 && isFigureRoom(100)) {
+        const len = state.roomBounds.length;
+        if (z < -len + 6.0 && Math.abs(x) < 3.1) return 2.4;
+        if (z < -len + 12.6 && z >= -len + 6.0 && Math.abs(x) < 1.65) {
+          return Math.max(0, Math.min(2.4, (((-len + 12.6) - z) / 6.6) * 2.4));
+        }
+      }
+      return 0;
+    }
+
+    // ==================== MAIN LOOP ====================
+    let lastTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      const held = state.hotbar[state.selectedSlot];
+      const hasElectricLight = held && ITEM_DEFS[held.type].usesBattery && held.active && state.battery > 0;
+
+      if (state.running && !state.paused) {
+        if (hasElectricLight) { state.battery = Math.max(0, state.battery - dt * 0.9); if (Math.round(now / 500) !== Math.round((now - dt * 1000) / 500)) updateHUD(); }
+
+        let moveX = input.joyX, moveZ = input.joyY;
+        if (input.keys['KeyA'] || input.keys['ArrowLeft']) moveX -= 1;
+        if (input.keys['KeyD'] || input.keys['ArrowRight']) moveX += 1;
+        if (input.keys['KeyW'] || input.keys['ArrowUp']) moveZ -= 1;
+        if (input.keys['KeyS'] || input.keys['ArrowDown']) moveZ += 1;
+        const mag = Math.hypot(moveX, moveZ); if (mag > 1) { moveX /= mag; moveZ /= mag; }
+
+        const seekMode = isSeekRoom(state.room);
+        const speedBoost = (now < state.speedBoostUntil ? 1.48 : 1.0) * (state.mode === 'admin' ? state.adminSpeed : 1.0);
+        const speed = state.inCloset ? 0 : (state.crouching ? 2.6 : (state.minecartMode ? 7.8 : (seekMode ? 6.6 : 4.7))) * speedBoost;
+        const baseEyeH = (state.crouching ? 1.0 : 1.65) + getFloorHeightAt(state.pos.x, state.pos.z);
+
+        if (!state.inCloset) {
+          const sinY = Math.sin(state.yaw), cosY = Math.cos(state.yaw);
+          const worldDX = (moveX * cosY + (state.minecartMode ? -1 : moveZ) * sinY) * speed * dt;
+          const worldDZ = (-moveX * sinY + (state.minecartMode ? -1 : moveZ) * cosY) * speed * dt;
+          const curH = state.crouching ? 1.15 : 1.75;
+          if (!checkCollision(state.pos.x + worldDX, state.pos.z, curH)) state.pos.x += worldDX;
+          if (!checkCollision(state.pos.x, state.pos.z + worldDZ, curH)) state.pos.z += worldDZ;
+          state.velY -= 17.5 * dt; state.pos.y += state.velY * dt;
+          if (state.pos.y <= baseEyeH) { state.pos.y = baseEyeH; state.velY = 0; state.onGround = true; }
+          if (mag > 0.15 && state.onGround) { state.stepTimer += dt * (state.crouching ? 5.5 : 8.5); if (state.stepTimer >= Math.PI) { state.stepTimer = 0; Sound.step(state.crouching); } }
+        }
+
+        // AUTO-OPENING DOOR
+        if (state.exitDoor && !state.inCloset) {
+          const dExit = Math.hypot(state.pos.x - state.exitDoor.pos.x, state.pos.z - state.exitDoor.pos.z);
+          if (dExit < 2.35 && !state.exitDoor.opening) {
+            const ok101 = state.room !== 101 || state.mode === 'rush' || state.stonesCollected >= 2;
+            const ok50 = state.room !== 50 || state.mode === 'rush' || state.libraryUnlocked;
+            const ok100 = state.room !== 100 || state.mode === 'rush' || state.breakerSolved;
+            const ok150 = state.room !== 150 || state.mode === 'rush' || state.anchorPressed;
+            const ok200 = state.room !== 200 || state.mode === 'rush' || state.phase200 >= 4;
+            if (!state.exitDoor.locked && ok101 && ok50 && ok100 && ok150 && ok200) tryUnlockAndOpenDoor(state.exitDoor);
+          }
+          if (state.exitDoor.opening) {
+            state.exitDoor.openAngle += 4.2 * dt;
+            state.exitDoor.pivot.rotation.y = Math.min(Math.PI * 0.52, state.exitDoor.openAngle);
+            if (state.exitDoor.openAngle >= 1.35) advanceToNextRoom();
+          }
+        }
+
+        if (state.flickering) {
+          if (now < state.flickerEnd) { const on = Math.random() > 0.45; state.roomLights.forEach(l => l.intensity = on ? 1.15 : 0.08); }
+          else { state.flickering = false; state.roomLights.forEach(l => l.intensity = 1.1); }
+        }
+
+        // RUSH
+        if (state.entityKind === 'rush' && state.entityPhase > 0) {
+          if (state.entityPhase === 1) {
+            state.entityTimer -= dt;
+            if (state.entityTimer <= 0) { state.entityPhase = 2; state.entityMesh = createRushMesh(); state.entityMesh.position.set(0, 1.6, 4); scene.add(state.entityMesh); Sound.rushRoar(); }
+          } else if (state.entityPhase === 2 && state.entityMesh) {
+            state.entityMesh.position.z -= 26 * dt;
+            if (!state.inCloset && Math.abs(state.entityMesh.position.z - state.pos.z) < 2.4) triggerDeath(`Oda ${state.room}'da Rush'a yakalandın!`);
+            if (state.entityMesh && state.entityMesh.position.z < -state.roomBounds.length - 4) {
+              scene.remove(state.entityMesh); state.entityMesh = null; state.entityPhase = 0; state.entityKind = null;
+              awardBadge('surv_rush'); showWarning('Rush geçti!', 'info', 2000);
+            }
+          }
+        }
+
+        // AMBUSH
+        if (state.entityKind === 'ambush' && state.entityPhase > 0) {
+          if (state.entityPhase % 2 === 1) {
+            state.entityTimer -= dt;
+            if (state.entityTimer <= 0) {
+              state.entityPhase++;
+              if (!state.entityMesh) { state.entityMesh = createAmbushMesh(); scene.add(state.entityMesh); }
+              const fwd = state.entityPhase === 2 || state.entityPhase === 6;
+              state.entityMesh.position.set(0, 1.6, fwd ? 5 : -state.roomBounds.length - 5); Sound.ambushScreech();
+            }
+          } else if (state.entityMesh) {
+            const fwd = state.entityPhase === 2 || state.entityPhase === 6;
+            state.entityMesh.position.z += (fwd ? -28 : 28) * dt;
+            if (!state.inCloset && Math.abs(state.entityMesh.position.z - state.pos.z) < 2.3) triggerDeath(`Oda ${state.room}'da Ambush'a yakalandın!`);
+            if (state.entityMesh && (fwd ? state.entityMesh.position.z < -state.roomBounds.length - 5 : state.entityMesh.position.z > 5)) {
+              if (state.entityPhase >= 6) { scene.remove(state.entityMesh); state.entityMesh = null; state.entityPhase = 0; state.entityKind = null; awardBadge('surv_ambush'); showWarning('Ambush gitti!', 'info', 2000); }
+              else { state.entityPhase++; state.entityTimer = 1.35; }
+            }
+          }
+        }
+
+        // SEEK
+        if (state.entityKind === 'seek' && state.entityActive && state.entityMesh) {
+          const seekSpeed = 5.45;
+          const dx = state.pos.x - state.entityMesh.position.x, dz = state.pos.z - state.entityMesh.position.z, dist = Math.hypot(dx, dz);
+          if (dist > 0.1) { state.entityMesh.position.x += (dx / dist) * seekSpeed * dt; state.entityMesh.position.z += (dz / dist) * seekSpeed * dt; }
+          state.entityTimer += dt; if (state.entityTimer > 0.48) { state.entityTimer = 0; Sound.seekPulse(); }
+          if (dist < 1.45) triggerDeath(`Oda ${state.room}'da Seek seni yakaladı!`);
+        }
+
+        // FIGURE
+        if (state.entityKind === 'figure' && state.entityActive && state.entityMesh) {
+          const f = state.figureState, dP = Math.hypot(state.pos.x - f.x, state.pos.z - f.z);
+          const noisy = mag > 0.15 && !state.inCloset && !state.crouching;
+          const chase100 = state.room === 100 && state.breakerSolved;
+          if (!state.inCloset && (chase100 || (noisy && dP < 10) || dP < 4.0)) {
+            const dx = state.pos.x - f.x, dz = state.pos.z - f.z, d = Math.hypot(dx, dz) || 1;
+            const spd = chase100 ? 2.1 : f.speed * 1.3;
+            f.x += (dx / d) * spd * dt; f.z += (dz / d) * spd * dt; state.entityMesh.rotation.y = Math.atan2(dx, dz);
+          } else {
+            f.x += f.dirX * f.speed * dt; f.z += f.dirZ * (f.speed * 0.75) * dt;
+            if (f.x > 7.5 || f.x < -7.5) f.dirX *= -1; if (f.z > -3.5 || f.z < -29) f.dirZ *= -1;
+            state.entityMesh.rotation.y = Math.atan2(f.dirX, f.dirZ);
+          }
+          state.entityMesh.position.set(f.x, 0, f.z); f.stepTimer += dt;
+          if (f.stepTimer > 0.58) { f.stepTimer = 0; Sound.figureStep(); if (dP < 10 && Math.random() < 0.45) Sound.figureGrowl(); }
+          if (!state.inCloset && dP < 1.75) applyDamage(55, `Oda ${state.room}'da Figure seni yakaladı!`);
+        }
+
+        // GRUMBLES (retreat from light!)
+        for (const gr of state.grumbles) {
+          const dx = state.pos.x - gr.x, dz = state.pos.z - gr.z, d = Math.hypot(dx, dz) || 1;
+          if (hasElectricLight && d < 12) {
+            // Light pushes Grumbles away!
+            gr.x -= (dx / d) * gr.speed * 1.6 * dt; gr.z -= (dz / d) * gr.speed * 1.6 * dt;
+          } else if (state.grumbleChase150 || d < 8) {
+            gr.x += (dx / d) * gr.speed * dt; gr.z += (dz / d) * gr.speed * dt;
+          } else {
+            gr.x += gr.dirX * 2.2 * dt; gr.z += gr.dirZ * 2.2 * dt;
+            if (Math.abs(gr.x) > 22) gr.dirX *= -1; if (gr.z > -5 || gr.z < -56) gr.dirZ *= -1;
+          }
+          gr.mesh.position.set(gr.x, 0, gr.z);
+          gr.mesh.lookAt(state.pos.x, 1.4, state.pos.z);
+          if (!state.inCloset && d < 2.1) applyDamage(45, 'Grumble seni yakaladı! Fener ile uzaklaştır.');
+        }
+
+        // GLOOMBATS (104) & GIGGLE (107)
+        if (state.gloombats.length > 0 && hasElectricLight && Math.random() < 0.025) {
+          Sound.batSqueak(); applyDamage(15, 'Gloombatler ışığa saldırdı! Fenerini kapat.');
+        }
+        for (const gg of state.giggles) {
+          const d = Math.hypot(state.pos.x - gg.mesh.position.x, state.pos.z - gg.mesh.position.z);
+          if (hasElectricLight && d < 7) gg.stunnedUntil = now + 2500;
+          if (now > gg.stunnedUntil && d < 1.9) applyDamage(30, 'Tavandaki Giggle üzerine atladı! Fener tut.');
+        }
+
+        for (const item of state.interactables) {
+          if (!item.collected && item.mesh.visible && ['key', 'gold', 'item', 'droppedItem', 'shopItem', 'book', 'battery', 'paper', 'lightstone'].includes(item.type)) {
+            item.mesh.rotation.y += 2.0 * dt;
+          }
+        }
+
+        if (state.inCloset) {
+          elCrosshair.classList.add('active'); elPrompt.textContent = 'Dolaptan Çık (E)'; elPrompt.classList.add('visible'); btnInteract.classList.add('highlight');
+        } else {
+          const near = getNearestInteractable();
+          if (near) { elCrosshair.classList.add('active'); elPrompt.textContent = near.label; elPrompt.classList.add('visible'); btnInteract.classList.add('highlight'); }
+          else { elCrosshair.classList.remove('active'); elPrompt.classList.remove('visible'); btnInteract.classList.remove('highlight'); }
+        }
+        elChipSpeed.classList.toggle('visible', now < state.speedBoostUntil);
+      }
+
+      const movingNow = state.running && !state.paused && !state.inCloset && (Math.hypot(input.joyX, input.joyY) > 0.12 || input.keys['KeyW'] || input.keys['KeyA'] || input.keys['KeyS'] || input.keys['KeyD']);
+      if (state.localBacon) {
+        state.localBacon.root.position.set(state.pos.x, Math.max(0, state.pos.y - 1.65), state.pos.z);
+        state.localBacon.root.rotation.y = state.yaw;
+        animateBaconChar(state.localBacon, dt, movingNow, state.onGround, state.crouching);
+      }
+      for (const pid of Object.keys(state.mp.peers)) {
+        const rp = state.mp.peers[pid];
+        animateBaconChar(rp.bc, dt, rp.moving, rp.onGround, rp.crouching);
+      }
+      if (state.running && state.mp.code && Math.floor(now / 65) !== Math.floor((now - dt * 1000) / 65)) {
+        broadcastMP({ t: 'pos', sid: state.playerName, name: state.playerName, avatarId: state.avatarId, room: state.room, x: state.pos.x, y: state.pos.y, z: state.pos.z, yaw: state.yaw, moving: movingNow, onGround: state.onGround, crouching: state.crouching });
+      }
+
+      const bob = (!state.inCloset && state.onGround) ? Math.sin(state.stepTimer * 2) * 0.032 : 0;
+      if (state.thirdPerson && !state.inCloset) {
+        const backX = Math.sin(state.yaw) * 3.1, backZ = Math.cos(state.yaw) * 3.1;
+        camera.position.set(state.pos.x + backX, state.pos.y + 0.65, state.pos.z + backZ);
+      } else {
+        camera.position.set(state.pos.x, state.pos.y + bob, state.pos.z);
+      }
+      camera.rotation.order = 'YXZ'; camera.rotation.y = state.yaw; camera.rotation.x = state.pitch;
+
+      const isBulk = held && held.type === 'bulklight' && held.active && state.battery > 0;
+      const isMiner = held && held.type === 'minerlight' && held.active && state.battery > 0;
+      flashlight.intensity = hasElectricLight ? (isBulk ? 4.4 : 2.5) : 0;
+      flashlight.distance = isBulk ? 52 : 34;
+      flashlight.position.copy(camera.position);
+      const lookDir = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation);
+      flashTarget.position.copy(camera.position).addScaledVector(lookDir, 6);
+
+      const flameOn = held && (held.type === 'lighter' || held.type === 'candle') && held.active;
+      if (isMiner || flameOn) {
+        handFlameLight.intensity = isMiner ? 2.1 : (1.1 + Math.sin(now * 0.02) * 0.15);
+        handFlameLight.color.setHex(isMiner ? 0xfff0c8 : 0xffa448);
+        handFlameLight.position.copy(camera.position).addScaledVector(lookDir, 0.5);
+      } else handFlameLight.intensity = 0;
+
+      renderer.render(scene, camera);
+    }
+
+
+    // ==================== SAVE / LOAD PROGRESS & NAME ====================
+    const elNameInput = document.getElementById('player-name-input');
+    const elResumeBtn = document.getElementById('btn-resume-saved');
+    const elMpStatus = document.getElementById('mp-status');
+
+    try {
+      const savedName = localStorage.getItem('doors_player_name');
+      if (savedName) { state.playerName = savedName; elNameInput.value = savedName; }
+      else { elNameInput.value = state.playerName; }
+      const savedProg = JSON.parse(localStorage.getItem('doors_saved_progress') || 'null');
+      if (savedProg && savedProg.room > 1) {
+        elResumeBtn.style.display = 'block';
+        elResumeBtn.textContent = `💾 KAYITLI İLERLEMEDEN DEVAM ET (ODA ${savedProg.room})`;
+      }
+    } catch (e) {}
+
+    function saveProgress() {
+      if (state.mode === 'admin') return;
+      try {
+        localStorage.setItem('doors_saved_progress', JSON.stringify({
+          room: state.room, hp: state.hp, gold: state.gold, battery: state.battery,
+          hotbar: state.hotbar, floor: state.room > 100 ? 'mines' : 'hotel', mode: state.mode
+        }));
+      } catch (e) {}
+    }
+
+    document.getElementById('btn-save-name').addEventListener('click', () => {
+      const v = (elNameInput.value || '').trim().slice(0, 16) || 'Bacon';
+      state.playerName = v;
+      try { localStorage.setItem('doors_player_name', v); } catch (e) {}
+      if (state.localBacon) {
+        state.localBacon.root.remove(state.localBacon.nameSprite);
+        state.localBacon.nameSprite = makeNameSprite(v);
+        state.localBacon.root.add(state.localBacon.nameSprite);
+      }
+      elMpStatus.textContent = `İsim kaydedildi: ${v}`;
+    });
+
+    elResumeBtn.addEventListener('click', () => {
+      try {
+        const sp = JSON.parse(localStorage.getItem('doors_saved_progress') || 'null');
+        if (sp) {
+          state.hp = sp.hp || 100; state.gold = sp.gold || 0; state.battery = sp.battery || 100;
+          if (Array.isArray(sp.hotbar)) state.hotbar = sp.hotbar;
+          state.mode = sp.mode || 'normal';
+          startGame(sp.room, true);
+        }
+      } catch (e) {}
+    });
+
+
+    const elBtnBoy = document.getElementById('btn-gender-boy');
+    const elBtnGirl = document.getElementById('btn-gender-girl');
+    const elAvatarSel = document.getElementById('avatar-select');
+
+    function populateAvatars(gender) {
+      state.gender = gender;
+      elBtnBoy.style.borderColor = gender === 'boy' ? '#70ecff' : 'rgba(255,255,255,0.2)';
+      elBtnBoy.style.background = gender === 'boy' ? 'rgba(112,236,255,0.2)' : 'rgba(255,255,255,0.08)';
+      elBtnGirl.style.borderColor = gender === 'girl' ? '#ff85c0' : 'rgba(255,255,255,0.2)';
+      elBtnGirl.style.background = gender === 'girl' ? 'rgba(255,133,192,0.2)' : 'rgba(255,255,255,0.08)';
+
+      elAvatarSel.innerHTML = '';
+      AVATARS[gender].forEach((av) => {
+        const opt = document.createElement('option');
+        opt.value = av.id; opt.textContent = av.name;
+        elAvatarSel.appendChild(opt);
+      });
+      if (!AVATARS[gender].some(a => a.id === state.avatarId)) {
+        state.avatarId = AVATARS[gender][0].id;
+      }
+      elAvatarSel.value = state.avatarId;
+    }
+
+    function rebuildLocalAvatar() {
+      if (state.localBacon) scene.remove(state.localBacon.root);
+      state.localBacon = createBaconCharacter(state.playerName, state.avatarId);
+      state.localBacon.root.visible = state.thirdPerson;
+      scene.add(state.localBacon.root);
+      try {
+        localStorage.setItem('doors_gender', state.gender);
+        localStorage.setItem('doors_avatar', state.avatarId);
+      } catch (e) {}
+    }
+
+    try {
+      const sg = localStorage.getItem('doors_gender');
+      const sa = localStorage.getItem('doors_avatar');
+      if (sg === 'girl' || sg === 'boy') state.gender = sg;
+      if (sa) state.avatarId = sa;
+    } catch (e) {}
+    populateAvatars(state.gender);
+
+    elBtnBoy.addEventListener('click', () => { populateAvatars('boy'); rebuildLocalAvatar(); });
+    elBtnGirl.addEventListener('click', () => { populateAvatars('girl'); rebuildLocalAvatar(); });
+    elAvatarSel.addEventListener('change', () => { state.avatarId = elAvatarSel.value; rebuildLocalAvatar(); });
+
+    // ==================== CHAT SYSTEM ====================
+    const elChatBox = document.getElementById('chat-box');
+    const elChatLog = document.getElementById('chat-log');
+    const elChatInput = document.getElementById('chat-input');
+    let chatFocused = false;
+
+    function appendChat(sender, text) {
+      const div = document.createElement('div');
+      const b = document.createElement('b');
+      b.textContent = sender + ': ';
+      div.appendChild(b);
+      div.appendChild(document.createTextNode(text));
+      elChatLog.appendChild(div);
+      elChatLog.scrollTop = elChatLog.scrollHeight;
+    }
+
+    document.getElementById('btn-chat-toggle').addEventListener('click', () => {
+      elChatBox.classList.toggle('visible');
+      if (elChatBox.classList.contains('visible')) elChatInput.focus();
+    });
+    elChatInput.addEventListener('focus', () => { chatFocused = true; });
+    elChatInput.addEventListener('blur', () => { chatFocused = false; });
+    document.getElementById('chat-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const msg = elChatInput.value.trim();
+      if (!msg) return;
+      elChatInput.value = '';
+      appendChat(state.playerName, msg);
+      broadcastMP({ t: 'chat', name: state.playerName, msg });
+    });
+
+    // ==================== FULLSCREEN & 3RD PERSON CAMERA ====================
+    document.getElementById('btn-fullscreen').addEventListener('click', () => {
+      const el = document.documentElement;
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      } else {
+        if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      }
+    });
+
+    document.getElementById('btn-cam-toggle').addEventListener('click', () => {
+      state.thirdPerson = !state.thirdPerson;
+      if (state.localBacon) state.localBacon.root.visible = state.thirdPerson;
+      handRoot.visible = !state.thirdPerson;
+      showWarning(state.thirdPerson ? '3. Şahıs (Bacon Karakter)' : '1. Şahıs Kamera', 'info', 1500);
+    });
+
+    // ==================== MULTIPLAYER (COUNTRY ROOM LIST: PEERJS + BROADCASTCHANNEL) ====================
+    const elCountrySelect = document.getElementById('country-select');
+    const elRoomList = document.getElementById('country-room-list');
+    state.country = 'TR';
+    state.mp.rooms = {}; // roomId -> { id, title, hostName, hostPeerId, floor, players, ts }
+    state.mp.dirPeer = null;
+    state.mp.dirConn = null;
+    state.mp.isDirHost = false;
+
+    try {
+      const sc = localStorage.getItem('doors_country');
+      if (sc) { state.country = sc; elCountrySelect.value = sc; }
+    } catch (e) {}
+
+    function renderCountryRoomList() {
+      elRoomList.innerHTML = '';
+      const now = Date.now();
+      const list = Object.values(state.mp.rooms).filter(r => now - r.ts < 30000);
+      if (list.length === 0) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'font-size:11px; color:#aaa; padding:4px 0;';
+        empty.textContent = `${elCountrySelect.options[elCountrySelect.selectedIndex].text} için şu an açık oda yok.`;
+        elRoomList.appendChild(empty);
+        return;
+      }
+      list.forEach((rm) => {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex; justify-content:space-between; align-items:center; background:rgba(0,0,0,0.45); border:1px solid rgba(112,236,255,0.28); border-radius:8px; padding:6px 8px; font-size:11.5px;';
+        const info = document.createElement('span');
+        info.innerHTML = `<b style="color:#ffd875;">${rm.title}</b> (${rm.floor === 'mines' ? 'Mines' : 'Hotel'} • ${rm.players} kişi)`;
+        const btn = document.createElement('button');
+        btn.className = 'mini-btn';
+        btn.style.cssText = 'padding:4px 10px; border-color:#7bffa8; color:#9effbe;';
+        btn.textContent = (state.mp.code === rm.id) ? 'Odadasın' : 'Katıl';
+        btn.disabled = (state.mp.code === rm.id);
+        btn.addEventListener('click', () => joinCountryRoom(rm));
+        row.appendChild(info); row.appendChild(btn);
+        elRoomList.appendChild(row);
+      });
+    }
+
+    function broadcastMP(payload) {
+      if (state.mp.bc) { try { state.mp.bc.postMessage(payload); } catch (e) {} }
+      state.mp.conns.forEach(c => { if (c.open) try { c.send(payload); } catch (e) {} });
+    }
+
+    function handleMPData(peerId, data) {
+      if (!data || !data.t) return;
+      if (data.t === 'chat') {
+        appendChat(data.name || 'Oyuncu', data.msg);
+      } else if (data.t === 'start') {
+        if (!state.running) startGame(data.room || 1, false);
+      } else if (data.t === 'room') {
+        if (state.running && state.room !== data.room) { state.room = data.room; buildRoom(data.room, false); }
+      } else if (data.t === 'pos') {
+        let rp = state.mp.peers[peerId];
+        if (!rp) {
+          const bc = createBaconCharacter(data.name || 'Bacon', data.avatarId || 'bacon_boy');
+          scene.add(bc.root);
+          rp = { bc, room: data.room, x: data.x, y: data.y, z: data.z, yaw: data.yaw, moving: false, onGround: true, crouching: false };
+          state.mp.peers[peerId] = rp;
+        }
+        rp.room = data.room; rp.x = data.x; rp.y = data.y; rp.z = data.z; rp.yaw = data.yaw;
+        rp.moving = !!data.moving; rp.onGround = data.onGround !== false; rp.crouching = !!data.crouching;
+        rp.bc.root.visible = (rp.room === state.room);
+        rp.bc.root.position.set(rp.x, Math.max(0, rp.y - 1.65), rp.z);
+        rp.bc.root.rotation.y = rp.yaw;
+      }
+      if (state.mp.role === 'host') {
+        state.mp.conns.forEach(c => { if (c.peer !== peerId && c.open) try { c.send(data); } catch (e) {} });
+      }
+    }
+
+    function setupRoomChannel(roomId) {
+      try {
+        if (state.mp.bc) state.mp.bc.close();
+        state.mp.bc = new BroadcastChannel('doors_room_' + roomId);
+        state.mp.bc.onmessage = (ev) => handleMPData('local_' + (ev.data.sid || '2'), ev.data);
+      } catch (e) {}
+    }
+
+    let countryBC = null;
+    function connectCountryDirectory(country) {
+      state.mp.rooms = {};
+      renderCountryRoomList();
+      try {
+        if (countryBC) countryBC.close();
+        countryBC = new BroadcastChannel('doors_dir_' + country);
+        countryBC.onmessage = (ev) => {
+          const d = ev.data;
+          if (d && d.t === 'announce' && d.room) {
+            state.mp.rooms[d.room.id] = d.room;
+            renderCountryRoomList();
+          } else if (d && d.t === 'query' && state.mp.role === 'host' && state.mp.myRoom) {
+            state.mp.myRoom.ts = Date.now();
+            countryBC.postMessage({ t: 'announce', room: state.mp.myRoom });
+          }
+        };
+        countryBC.postMessage({ t: 'query' });
+      } catch (e) {}
+
+      // PeerJS Country Directory for cross-device discovery
+      if (typeof Peer !== 'undefined') {
+        try {
+          if (state.mp.dirPeer) state.mp.dirPeer.destroy();
+          const dirId = 'doors-country-' + country + '-dir1';
+          const dp = new Peer(dirId);
+          state.mp.dirPeer = dp;
+          dp.on('open', () => {
+            state.mp.isDirHost = true;
+            dp.on('connection', (conn) => {
+              conn.on('data', (msg) => {
+                if (msg && msg.t === 'announce' && msg.room) {
+                  state.mp.rooms[msg.room.id] = msg.room;
+                  renderCountryRoomList();
+                }
+                conn.send({ t: 'list', rooms: state.mp.rooms });
+              });
+            });
+          });
+          dp.on('error', () => {
+            // Directory already hosted by another player in this country -> connect as client!
+            state.mp.isDirHost = false;
+            const cp = new Peer();
+            state.mp.dirPeer = cp;
+            cp.on('open', () => {
+              const dc = cp.connect(dirId);
+              state.mp.dirConn = dc;
+              dc.on('open', () => {
+                dc.send({ t: 'query' });
+                if (state.mp.role === 'host' && state.mp.myRoom) dc.send({ t: 'announce', room: state.mp.myRoom });
+              });
+              dc.on('data', (msg) => {
+                if (msg && msg.t === 'list' && msg.rooms) {
+                  Object.assign(state.mp.rooms, msg.rooms);
+                  renderCountryRoomList();
+                }
+              });
+            });
+          });
+        } catch (e) {}
+      }
+    }
+
+    function announceMyRoom() {
+      if (state.mp.role !== 'host' || !state.mp.myRoom) return;
+      state.mp.myRoom.ts = Date.now();
+      state.mp.myRoom.players = state.mp.conns.length + 1;
+      state.mp.rooms[state.mp.myRoom.id] = state.mp.myRoom;
+      renderCountryRoomList();
+      if (countryBC) { try { countryBC.postMessage({ t: 'announce', room: state.mp.myRoom }); } catch (e) {} }
+      if (state.mp.dirConn && state.mp.dirConn.open) { try { state.mp.dirConn.send({ t: 'announce', room: state.mp.myRoom }); } catch (e) {} }
+    }
+
+    function joinCountryRoom(rm) {
+      state.mp.role = 'guest';
+      state.mp.code = rm.id;
+      setupRoomChannel(rm.id);
+      elMpStatus.textContent = `"${rm.title}" odasına katıldın! Kurucunun başlatması bekleniyor...`;
+      renderCountryRoomList();
+      if (typeof Peer !== 'undefined' && rm.hostPeerId) {
+        try {
+          if (state.mp.peer) state.mp.peer.destroy();
+          const p = new Peer();
+          state.mp.peer = p;
+          p.on('open', () => {
+            const conn = p.connect(rm.hostPeerId);
+            state.mp.conns.push(conn);
+            conn.on('open', () => { elMpStatus.textContent = `"${rm.title}" odasına bağlandın!`; });
+            conn.on('data', (d) => handleMPData(conn.peer, d));
+          });
+        } catch (e) {}
+      }
+    }
+
+    elCountrySelect.addEventListener('change', () => {
+      state.country = elCountrySelect.value;
+      try { localStorage.setItem('doors_country', state.country); } catch (e) {}
+      connectCountryDirectory(state.country);
+    });
+
+    document.getElementById('btn-refresh-rooms').addEventListener('click', () => {
+      if (countryBC) { try { countryBC.postMessage({ t: 'query' }); } catch (e) {} }
+      if (state.mp.dirConn && state.mp.dirConn.open) { try { state.mp.dirConn.send({ t: 'query' }); } catch (e) {} }
+      renderCountryRoomList();
+    });
+
+    document.getElementById('btn-host-room').addEventListener('click', () => {
+      const roomId = 'R_' + Math.random().toString(36).substring(2, 8);
+      const hostPeerId = 'doors-host-' + roomId;
+      state.mp.role = 'host';
+      state.mp.code = roomId;
+      setupRoomChannel(roomId);
+      state.mp.myRoom = {
+        id: roomId,
+        title: `${state.playerName}'ın Odası`,
+        hostName: state.playerName,
+        hostPeerId,
+        floor: state.selectedFloor,
+        players: 1,
+        ts: Date.now()
+      };
+      elMpStatus.textContent = `Oda kuruldu: "${state.mp.myRoom.title}" (${state.country}) — Oyuna Başla'ya basabilirsin!`;
+      if (typeof Peer !== 'undefined') {
+        try {
+          if (state.mp.peer) state.mp.peer.destroy();
+          const p = new Peer(hostPeerId);
+          state.mp.peer = p;
+          p.on('open', () => announceMyRoom());
+          p.on('connection', (conn) => {
+            state.mp.conns.push(conn);
+            conn.on('data', (d) => handleMPData(conn.peer, d));
+            announceMyRoom();
+            elMpStatus.textContent = `"${state.mp.myRoom.title}" • ${state.mp.conns.length + 1} Oyuncu Bağlı!`;
+            if (state.running) conn.send({ t: 'start', room: state.room });
+          });
+        } catch (e) {}
+      }
+      announceMyRoom();
+    });
+
+    setInterval(() => { if (state.mp.role === 'host') announceMyRoom(); }, 5000);
+    connectCountryDirectory(state.country);
+
+
+    // ==================== 5-LANGUAGE SYSTEM (TR, EN, AZ, ES, PT) ====================
+    const I18N = {
+      tr: {
+        saveName: 'İsim Kaydet', hostRoom: '🏠 Oda Kur', startBtn: 'OYUNA BAŞLA',
+        badgesBtn: '🏆 ROZETLERİ GÖR',
+        pickMode: 'Katını ve oyun modunu seç:', roomWord: 'ODA', hpWord: 'CAN',
+        jump: 'ZIPLA', crouch: 'EĞİL', interact: 'AL / AÇ', use: 'KULLAN', drop: '⬇ Bırak',
+        chatPh: 'Mesaj yaz...', chatSend: 'Gönder',
+        paused: 'DURAKLATILDI', resume: 'DEVAM ET', toLobby: 'ASANSÖR LOBİSİNE DÖN',
+        died: 'YAKALANDIN!', retryRoom: 'BU ODADAN DEVAM ET',
+        modeNormal: '🎮 Normal Mod (Modifiyersiz)', modeRush: '⚡ Rush Mode Modifier', modeAdmin: '⚙️ Admin Paneli Modifier'
+      },
+      en: {
+        saveName: 'Save Name', hostRoom: '🏠 Create Room', startBtn: 'START GAME',
+        badgesBtn: '🏆 VIEW BADGES',
+        pickMode: 'Choose your floor and game mode:', roomWord: 'ROOM', hpWord: 'HP',
+        jump: 'JUMP', crouch: 'CROUCH', interact: 'USE / E', use: 'ITEM', drop: '⬇ Drop',
+        chatPh: 'Type message...', chatSend: 'Send',
+        paused: 'PAUSED', resume: 'RESUME', toLobby: 'RETURN TO LOBBY',
+        died: 'YOU DIED!', retryRoom: 'CONTINUE THIS ROOM',
+        modeNormal: '🎮 Normal Mode (No Modifiers)', modeRush: '⚡ Rush Mode Modifier', modeAdmin: '⚙️ Admin Panel Modifier'
+      },
+      az: {
+        saveName: 'Adı Yadda Saxla', hostRoom: '🏠 Otaq Qur', startBtn: 'OYUNA BAŞLA',
+        badgesBtn: '🏆 NİŞANLARA BAX',
+        pickMode: 'Mərtəbəni və oyun rejimini seç:', roomWord: 'OTAQ', hpWord: 'CAN',
+        jump: 'TULLAN', crouch: 'ƏYİL', interact: 'AL / AÇ', use: 'İSTİFADƏ', drop: '⬇ At',
+        chatPh: 'Mesaj yaz...', chatSend: 'Göndər',
+        paused: 'DAYANDIRILDI', resume: 'DAVAM ET', toLobby: 'LOBİYƏ QAYIT',
+        died: 'YAXALANDIN!', retryRoom: 'BU OTAQDAN DAVAM ET',
+        modeNormal: '🎮 Normal Rejim', modeRush: '⚡ Rush Rejimi', modeAdmin: '⚙️ Admin Paneli'
+      },
+      es: {
+        saveName: 'Guardar Nombre', hostRoom: '🏠 Crear Sala', startBtn: 'INICIAR JUEGO',
+        badgesBtn: '🏆 VER LOGROS',
+        pickMode: 'Elige tu piso y modo de juego:', roomWord: 'SALA', hpWord: 'VIDA',
+        jump: 'SALTAR', crouch: 'AGACHAR', interact: 'USAR / E', use: 'OBJETO', drop: '⬇ Soltar',
+        chatPh: 'Escribe un mensaje...', chatSend: 'Enviar',
+        paused: 'PAUSADO', resume: 'CONTINUAR', toLobby: 'VOLVER AL LOBBY',
+        died: '¡TE ATRAPARON!', retryRoom: 'CONTINUAR EN ESTA SALA',
+        modeNormal: '🎮 Modo Normal', modeRush: '⚡ Modo Rush', modeAdmin: '⚙️ Panel de Admin'
+      },
+      pt: {
+        saveName: 'Salvar Nome', hostRoom: '🏠 Criar Sala', startBtn: 'INICIAR JOGO',
+        badgesBtn: '🏆 VER CONQUISTAS',
+        pickMode: 'Escolha seu andar e modo de jogo:', roomWord: 'SALA', hpWord: 'VIDA',
+        jump: 'PULAR', crouch: 'AGACHAR', interact: 'USAR / E', use: 'ITEM', drop: '⬇ Largar',
+        chatPh: 'Digite uma mensagem...', chatSend: 'Enviar',
+        paused: 'PAUSADO', resume: 'CONTINUAR', toLobby: 'VOLTAR AO LOBBY',
+        died: 'VOCÊ MORREU!', retryRoom: 'CONTINUAR NESTA SALA',
+        modeNormal: '🎮 Modo Normal', modeRush: '⚡ Modo Rush', modeAdmin: '⚙️ Painel Admin'
+      }
+    };
+
+    state.lang = 'tr';
+    const elLangSelect = document.getElementById('lang-select');
+    try {
+      const sl = localStorage.getItem('doors_lang');
+      if (sl && I18N[sl]) { state.lang = sl; elLangSelect.value = sl; }
+    } catch (e) {}
+
+    function applyLanguage(lang) {
+      const t = I18N[lang] || I18N.tr;
+      state.lang = lang;
+      try { localStorage.setItem('doors_lang', lang); } catch (e) {}
+      document.getElementById('btn-save-name').textContent = t.saveName;
+      document.getElementById('btn-host-room').textContent = t.hostRoom;
+      document.getElementById('btn-start').textContent = t.startBtn;
+      document.getElementById('btn-lobby-badges').textContent = t.badgesBtn;
+      document.querySelector('#start-modal .modal-sub').textContent = t.pickMode;
+      document.getElementById('btn-drop').textContent = t.drop;
+      document.getElementById('chat-input').placeholder = t.chatPh;
+      document.getElementById('chat-send').textContent = t.chatSend;
+      document.querySelector('#btn-jump span').textContent = t.jump;
+      document.querySelector('#btn-crouch span').textContent = t.crouch;
+      document.querySelector('#btn-interact span').textContent = t.interact;
+      document.querySelector('#btn-light span').textContent = t.use;
+      document.querySelector('#pause-modal .modal-title').textContent = t.paused;
+      document.getElementById('btn-resume').textContent = t.resume;
+      document.getElementById('btn-restart-pause').textContent = t.toLobby;
+      document.querySelector('#death-modal .modal-title').textContent = t.died;
+      document.getElementById('btn-retry-room').textContent = t.retryRoom;
+      document.getElementById('btn-restart-death').textContent = t.toLobby;
+      const mCards = document.querySelectorAll('.mode-card h4 span:first-child');
+      if (mCards[0]) mCards[0].textContent = t.modeNormal;
+      if (mCards[1]) mCards[1].textContent = t.modeRush;
+      if (mCards[2]) mCards[2].textContent = t.modeAdmin;
+      updateHUD();
+    }
+
+    elLangSelect.addEventListener('change', () => applyLanguage(elLangSelect.value));
+
+    window.onload = () => {
+      applyLanguage(state.lang);
+      state.localBacon = createBaconCharacter(state.playerName, state.avatarId);
+      state.localBacon.root.visible = false;
+      scene.add(state.localBacon.root);
+      renderHotbar(); updateHUD(); requestAnimationFrame(animate);
+    };
+  })();
+  </script>
+</body>
+</html>
